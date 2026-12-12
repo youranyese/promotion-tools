@@ -517,7 +517,7 @@ const boot = {
 
       queueUrlSync();
       queueAnnounce();
-      if (location.hash.startsWith(HASH_PREFIX)) queueTitle();
+      queueTitle();
       if (boot.embed) postHeight();
     }
 
@@ -550,16 +550,14 @@ const boot = {
     function queueUrlSync(): void {
       window.clearTimeout(urlTimer);
       urlTimer = window.setTimeout(() => {
-        try {
-          history.replaceState(null, '', `${location.pathname}${location.search}${HASH_PREFIX}${encodeState(state)}`);
-        } catch {
-          /* ignore */
+        if (location.hash.startsWith(HASH_PREFIX)) {
+          try {
+            history.replaceState(null, '', `${location.pathname}${location.search}`);
+          } catch {
+            /* ignore */
+          }
         }
-        try {
-          localStorage.setItem(KEY, `${HASH_PREFIX}${encodeState(state)}`);
-        } catch {
-          /* ignore */
-        }
+        save();
       }, 250);
     }
 
