@@ -22,7 +22,7 @@ const analyticsEnabled = import.meta.env.PROD;
     <h2>统计</h2>
     {analyticsEnabled ? (
       <p>
-        普通页面通过 Google Tag Manager 加载聚合访问统计（可能包含 Google Analytics 4），不会由我们发送姓名或邮箱。计算器输入只留在你的浏览器里，分享链接中的输入仍位于 URL fragment，不会发送给我们的服务器或统计工具。嵌入页面不纳入统计。
+        普通页面使用 Google Analytics 4 统计聚合访问量与回访次数；GA4 可能写入第一方 cookie。Google Signals 与广告个性化信号已关闭，我们不会发送姓名或邮箱。计算器输入只留在你的浏览器里，分享链接中的输入仍位于 URL fragment，不会发送给我们的服务器或统计工具。嵌入页面不纳入统计。
       </p>
     ) : (
       <p>

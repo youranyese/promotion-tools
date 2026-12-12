@@ -30,10 +30,10 @@ const analyticsEnabled = import.meta.env.PROD;
     <h2>Analytics</h2>
     {analyticsEnabled ? (
       <p>
-        Normal pages load a Google Tag Manager container for aggregate visit measurement, which may include
-        Google Analytics 4. No names or emails are sent by us. Calculator inputs stay in your browser, and
-        share-link inputs remain in the URL fragment, so they are not sent to our server or to analytics.
-        Embedded pages are not tracked.
+        Normal pages use Google Analytics 4 to count aggregate visits and return visits. GA4 may set
+        first-party cookies; Google Signals and ad personalization signals are disabled, and we do not send
+        names or emails. Calculator inputs stay in your browser, and share-link inputs remain in the URL
+        fragment, so they are not sent to our server or to analytics. Embedded pages are not tracked.
       </p>
     ) : (
       <p>

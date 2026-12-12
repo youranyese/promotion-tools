@@ -36,7 +36,7 @@ const ogImage = new URL('/og.png', SITE).href;
 const other = ui.other;
 const langLabel = other.code === 'zh' ? 'zh-CN' : 'en';
 
-const gtmId = 'GTM-TN6QRPV7';
+const ga4Id = 'G-MGRLDP81SP';
 const enableAnalytics = import.meta.env.PROD && !bare;
 ---
 
@@ -73,11 +73,15 @@ const enableAnalytics = import.meta.env.PROD && !bare;
 
     {enableAnalytics && (
       <>
-        <script is:inline src={`https://www.googletagmanager.com/gtm.js?id=${gtmId}`} async></script>
-        <script is:inline>
+        <script is:inline src={`https://www.googletagmanager.com/gtag/js?id=${ga4Id}`} async></script>
+        <script is:inline define:vars={{ ga4Id }}>
           window.dataLayer = window.dataLayer || [];
           function gtag(){window.dataLayer.push(arguments);}
           gtag('js', new Date());
+          gtag('config', ga4Id, {
+            allow_google_signals: false,
+            allow_ad_personalization_signals: false,
+          });
         </script>
       </>
     )}
