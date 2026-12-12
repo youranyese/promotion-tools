@@ -1,0 +1,4 @@
+User-agent: *
+Allow: /
+
+Sitemap: https://powercalc.youranyese.workers.dev/sitemap-index.xml

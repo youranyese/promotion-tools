@@ -1,0 +1,103 @@
+---
+import Base from '../../layouts/Base.astro';
+import Calculator from '../../components/Calculator.astro';
+import { paths } from '../../i18n/ui';
+
+const p = paths('zh');
+const SITE = Astro.site ?? new URL('https://powercalc.example.com');
+const url = new URL('/zh/', SITE).href;
+
+const embedCode = `<iframe src="https://powercalc.example.com/zh/embed/" style="width:100%;border:0;min-height:900px" title="功率与备电计算器"></iframe>
+<script>addEventListener('message',function(e){if(e.data&&e.data.type==='pc-height'){document.querySelectorAll('iframe[src*="/embed/"]').forEach(function(f){f.style.height=e.data.height+'px'})}})</script>`;
+
+const jsonld = [
+  {
+    '@context': 'https://schema.org',
+    '@type': 'WebApplication',
+    name: 'PowerCalc — 功率与备电计算器',
+    url,
+    applicationCategory: 'UtilitiesApplication',
+    operatingSystem: 'Any',
+    browserRequirements: 'Requires JavaScript',
+    description:
+      '免费计算电池续航、所需电池容量与太阳能板瓦数。计入占空比、启动峰值、逆变损耗与低温折减。',
+    offers: { '@type': 'Offer', price: '0', priceCurrency: 'USD' },
+  },
+  {
+    '@context': 'https://schema.org',
+    '@type': 'WebSite',
+    name: 'PowerCalc',
+    url: new URL('/zh/', SITE).href,
+  },
+];
+---
+
+<Base
+  title="功率与备电计算器 — 免费、无需注册"
+  description="按实际负载计算电池续航、所需容量与太阳能板瓦数，计入占空比、启动峰值、逆变损耗与低温折减。"
+  lang="zh"
+  jsonld={jsonld}
+>
+  <section class="page-head">
+    <h1>功率与备电计算器</h1>
+    <p class="lede">
+      按你实际要用的设备填。计算器会套用占空比、启动峰值、逆变损耗与低温折减，然后告诉你电池能撑多久、需要多大容量，或需要多少太阳能。
+    </p>
+  </section>
+
+  <Calculator lang="zh" />
+
+  <section class="prose" style="margin-top:2.5rem">
+    <h2>计算是怎么做的</h2>
+
+    <h3>1. 用平均功率，而不是把铭牌功率直接相加</h3>
+    <p>
+      冰箱铭牌约 150 W，但压缩机大约只有 30% 的时间在转，平均功耗接近 45 W。计算器把运行功率乘以数量与占空比得到<strong>平均功耗</strong>，再乘以每日在线小时得到<strong>日耗电量</strong>。这一步是「结果差三倍」和「结果可信」的分水岭。
+    </p>
+
+    <h3>2. 用可用能量，而不是标称容量</h3>
+    <p>
+      1000 Wh 的电池并不能输出 1000 Wh。放电深度、逆变效率、低温各自要扣一刀。按 90% DoD、88% 逆变效率、不做低温折减，可用能量约 792 Wh。
+    </p>
+
+    <h3>3. 峰值决定逆变器，能量决定电池</h3>
+    <p>
+      启动峰值取「最大单台峰值 + 其余设备仍在运行的功率」。它只持续极短时间，不计入能量消耗；但一旦超过逆变器额定功率，逆变器就会跳闸。余量卡片会标红提示。
+    </p>
+
+    <h3>4. 太阳能不只是面板瓦数</h3>
+    <p>
+      配板要把日耗电除以峰值日照小时，还要除以整条链路效率：逆变、面板温度降额、MPPT、线损与充电损耗。漏掉这些，结果通常低估 30–40%。
+    </p>
+
+    <h2>常见问题</h2>
+    <details>
+      <summary>为什么 1500 W 的电水壶不是最大的数字？</summary>
+      <p>
+        因为瞬时负载和日耗电回答的是两个问题。电水壶 1500 W 只烧几分钟，冰箱 150 W 却全天在跑。水壶决定逆变器大小，冰箱决定电池大小。
+      </p>
+    </details>
+    <details>
+      <summary>能用来算 CPAP 备电吗？</summary>
+      <p>
+        可以，这是最常见的用途之一。填入设备额定功率（不加湿约 50 W）、每晚 8 小时、要覆盖几晚即可。涉及生命支持设备时，请把结果当作起点，并以说明书与专业意见为准。
+      </p>
+    </details>
+    <details>
+      <summary>太阳能估算有多准？</summary>
+      <p>
+        它是粗算的选型值。实际出力取决于纬度、季节、倾角、遮挡与天气。全年离网使用时应按最差月日照小时，而不是年均值。
+      </p>
+    </details>
+
+    <h2>嵌入这个计算器</h2>
+    <p>计算器可免费嵌入。把下面这段放进任意页面，会加载精简版并自动调整高度。</p>
+    <pre class="code">{embedCode}</pre>
+
+    <p style="margin-top:2rem">
+      相关：<a href={p.wattage}>电器功率速查</a> ·
+      <a href={p.guides}>方法指南</a> ·
+      <a href={p.method}>完整计算方法</a>
+    </p>
+  </section>
+</Base>

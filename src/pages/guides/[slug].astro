@@ -1,0 +1,86 @@
+---
+import Base from '../../layouts/Base.astro';
+import { GUIDES_EN } from '../../data/guides';
+import { presetInput } from '../../data/presets';
+import { encodeState } from '../../lib/state';
+import { paths } from '../../i18n/ui';
+
+export function getStaticPaths() {
+  return GUIDES_EN.map((guide) => ({ params: { slug: guide.slug }, props: { guide } }));
+}
+
+const { guide } = Astro.props;
+const p = paths('en');
+const SITE = Astro.site ?? new URL('https://powercalc.example.com');
+const url = new URL(`/guides/${guide.slug}/`, SITE).href;
+
+const presetBySlug: Record<string, string> = {
+  'fridge-runtime': 'fridge-night',
+  'cpap-battery': 'cpap-3days',
+  'solar-sizing': 'rv-weekend',
+};
+const preset = presetBySlug[guide.slug] ?? 'fridge-night';
+const calcHref = `${p.home}#s=${encodeState(presetInput(preset))}`;
+const ctaText = 'Run the numbers for your own load';
+
+const jsonld = [
+  {
+    '@context': 'https://schema.org',
+    '@type': 'BreadcrumbList',
+    itemListElement: [
+      { '@type': 'ListItem', position: 1, name: 'Calculator', item: new URL('/', SITE).href },
+      { '@type': 'ListItem', position: 2, name: 'Guides', item: new URL('/guides/', SITE).href },
+      { '@type': 'ListItem', position: 3, name: guide.title, item: url },
+    ],
+  },
+  {
+    '@context': 'https://schema.org',
+    '@type': 'Article',
+    headline: guide.title,
+    description: guide.description,
+    url,
+    inLanguage: 'en',
+    isAccessibleForFree: true,
+    author: { '@type': 'Organization', name: 'PowerCalc' },
+    publisher: { '@type': 'Organization', name: 'PowerCalc' },
+  },
+];
+---
+
+<Base title={`${guide.title} — PowerCalc`} description={guide.description} lang="en" jsonld={jsonld}>
+  <nav class="fine" aria-label="Breadcrumb" style="margin-bottom:1rem">
+    <a href={p.home}>Calculator</a> / <a href={p.guides}>Guides</a> / {guide.title}
+  </nav>
+
+  <article class="prose">
+    <h1>{guide.title}</h1>
+    <p class="lede">{guide.lede}</p>
+
+    <div class="cta">
+      <p>Skip the reading — load this scenario in the calculator.</p>
+      <a class="btn btn--primary" href={calcHref}>{ctaText}</a>
+    </div>
+
+    {guide.sections.map((sec) => (
+      <section>
+        <h2>{sec.h}</h2>
+        {sec.p.map((para) => <p>{para}</p>)}
+        {sec.ul && (
+          <ul>
+            {sec.ul.map((li) => <li>{li}</li>)}
+          </ul>
+        )}
+      </section>
+    ))}
+
+    <div class="cta">
+      <p>Every number above comes out of the same model. Try it with your own appliances.</p>
+      <a class="btn btn--primary" href={calcHref}>{ctaText}</a>
+    </div>
+
+    <p class="fine">
+      Estimates only. Verify against nameplate data before buying. For medical or life-safety backup,
+      follow the device manual and a professional's advice.
+    </p>
+  </article>
+</Base>

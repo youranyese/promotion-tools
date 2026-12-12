@@ -1,0 +1,84 @@
+---
+import Base from '../../../layouts/Base.astro';
+import { GUIDES_ZH } from '../../../data/guides';
+import { presetInput } from '../../../data/presets';
+import { encodeState } from '../../../lib/state';
+import { paths } from '../../../i18n/ui';
+
+export function getStaticPaths() {
+  return GUIDES_ZH.map((guide) => ({ params: { slug: guide.slug }, props: { guide } }));
+}
+
+const { guide } = Astro.props;
+const p = paths('zh');
+const SITE = Astro.site ?? new URL('https://powercalc.example.com');
+const url = new URL(`/zh/guides/${guide.slug}/`, SITE).href;
+
+const presetBySlug: Record<string, string> = {
+  'fridge-runtime': 'fridge-night',
+  'cpap-battery': 'cpap-3days',
+  'solar-sizing': 'rv-weekend',
+};
+const preset = presetBySlug[guide.slug] ?? 'fridge-night';
+const calcHref = `${p.home}#s=${encodeState(presetInput(preset))}`;
+
+const jsonld = [
+  {
+    '@context': 'https://schema.org',
+    '@type': 'BreadcrumbList',
+    itemListElement: [
+      { '@type': 'ListItem', position: 1, name: '计算器', item: new URL('/zh/', SITE).href },
+      { '@type': 'ListItem', position: 2, name: '指南', item: new URL('/zh/guides/', SITE).href },
+      { '@type': 'ListItem', position: 3, name: guide.title, item: url },
+    ],
+  },
+  {
+    '@context': 'https://schema.org',
+    '@type': 'Article',
+    headline: guide.title,
+    description: guide.description,
+    url,
+    inLanguage: 'zh-CN',
+    isAccessibleForFree: true,
+    author: { '@type': 'Organization', name: 'PowerCalc' },
+    publisher: { '@type': 'Organization', name: 'PowerCalc' },
+  },
+];
+---
+
+<Base title={`${guide.title} — PowerCalc`} description={guide.description} lang="zh" jsonld={jsonld}>
+  <nav class="fine" aria-label="面包屑" style="margin-bottom:1rem">
+    <a href={p.home}>计算器</a> / <a href={p.guides}>指南</a> / {guide.title}
+  </nav>
+
+  <article class="prose">
+    <h1>{guide.title}</h1>
+    <p class="lede">{guide.lede}</p>
+
+    <div class="cta">
+      <p>不想读？直接在计算器里载入这个场景。</p>
+      <a class="btn btn--primary" href={calcHref}>用你自己的负载算一遍</a>
+    </div>
+
+    {guide.sections.map((sec) => (
+      <section>
+        <h2>{sec.h}</h2>
+        {sec.p.map((para) => <p>{para}</p>)}
+        {sec.ul && (
+          <ul>
+            {sec.ul.map((li) => <li>{li}</li>)}
+          </ul>
+        )}
+      </section>
+    ))}
+
+    <div class="cta">
+      <p>上面每个数字都来自同一套模型。换成你自己的设备再跑一次。</p>
+      <a class="btn btn--primary" href={calcHref}>用你自己的负载算一遍</a>
+    </div>
+
+    <p class="fine">
+      结果均为估算，购买前请核对铭牌。医疗或生命支持设备备电，请以说明书与专业意见为准。
+    </p>
+  </article>
+</Base>

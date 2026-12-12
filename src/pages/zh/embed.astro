@@ -1,0 +1,19 @@
+---
+import Base from '../../layouts/Base.astro';
+import Calculator from '../../components/Calculator.astro';
+---
+
+<Base
+  title="PowerCalc — 功率与备电计算器（嵌入版）"
+  description="可嵌入的功率、电池续航与太阳能选型计算器。"
+  lang="zh"
+  noindex
+  bare
+>
+  <div style="padding:0.75rem 0.75rem 0">
+    <Calculator lang="zh" embed />
+    <p class="fine" style="margin:0.5rem 0 0.75rem">
+      <a href="https://powercalc.example.com/zh/">PowerCalc</a> — 免费功率与备电计算器
+    </p>
+  </div>
+</Base>

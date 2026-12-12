@@ -1,0 +1,166 @@
+---
+import Base from '../layouts/Base.astro';
+import Calculator from '../components/Calculator.astro';
+import { UI, paths } from '../i18n/ui';
+
+const p = paths('en');
+const SITE = Astro.site ?? new URL('https://powercalc.example.com');
+const url = new URL('/', SITE).href;
+
+const embedCode = `<iframe src="https://powercalc.example.com/embed/" style="width:100%;border:0;min-height:900px" title="Power &amp; battery calculator"></iframe>
+<script>addEventListener('message',function(e){if(e.data&&e.data.type==='pc-height'){document.querySelectorAll('iframe[src*="/embed/"]').forEach(function(f){f.style.height=e.data.height+'px'})}})</script>`;
+
+const jsonld = [
+  {
+    '@context': 'https://schema.org',
+    '@type': 'WebApplication',
+    name: 'PowerCalc — Power & Battery Runtime Calculator',
+    url,
+    applicationCategory: 'UtilitiesApplication',
+    operatingSystem: 'Any',
+    browserRequirements: 'Requires JavaScript',
+    description:
+      'Free calculator for battery runtime, required battery capacity and solar array size. Accounts for duty cycle, startup surge, inverter losses and temperature derating.',
+    offers: { '@type': 'Offer', price: '0', priceCurrency: 'USD' },
+    featureList: [
+      'Battery runtime from a load list',
+      'Required battery capacity for a target runtime',
+      'Solar array sizing and recharge time',
+      'Startup surge check against inverter rating',
+    ],
+  },
+  {
+    '@context': 'https://schema.org',
+    '@type': 'WebSite',
+    name: 'PowerCalc',
+    url: new URL('/', SITE).href,
+  },
+  {
+    '@context': 'https://schema.org',
+    '@type': 'FAQPage',
+    mainEntity: [
+      {
+        '@type': 'Question',
+        name: 'How do I calculate how long a battery will last?',
+        acceptedAnswer: {
+          '@type': 'Answer',
+          text: 'Divide usable energy by average load. Usable energy is nominal Wh × depth of discharge × inverter efficiency × temperature factor. For a 1,000 Wh LiFePO₄ battery at 90% DoD and 88% inverter efficiency, that is about 792 Wh. At 45 W average load that is roughly 17.6 hours.',
+        },
+      },
+      {
+        '@type': 'Question',
+        name: 'Why does a 150 W fridge show up as 45 W?',
+        acceptedAnswer: {
+          '@type': 'Answer',
+          text: 'Because a fridge compressor cycles. A 30% duty cycle means it draws 150 W one third of the time, which averages to 45 W. Energy use is what determines runtime; the 150 W figure matters for inverter sizing.',
+        },
+      },
+      {
+        '@type': 'Question',
+        name: 'Does startup surge drain the battery faster?',
+        acceptedAnswer: {
+          '@type': 'Answer',
+          text: 'Not meaningfully. Surge lasts a fraction of a second, so it is not counted as energy. It only decides whether your inverter can start the load without shutting down.',
+        },
+      },
+      {
+        '@type': 'Question',
+        name: 'What depth of discharge should I use?',
+        acceptedAnswer: {
+          '@type': 'Answer',
+          text: 'Around 90% for LiFePO₄, 50% for lead-acid, and 85% for NMC. Going deeper than that shortens cycle life, and lead-acid suffers the most.',
+        },
+      },
+    ],
+  },
+];
+---
+
+<Base
+  title="Power & Battery Runtime Calculator — Free, No Signup"
+  description="Work out battery runtime, required battery capacity and solar panel size from a real load list. Duty cycle, startup surge, inverter and temperature losses included."
+  lang="en"
+  jsonld={jsonld}
+>
+  <section class="page-head">
+    <h1>Power &amp; battery runtime calculator</h1>
+    <p class="lede">
+      Enter what you actually run. The calculator applies duty cycles, startup surge, inverter losses and
+      temperature derating — then tells you how long the battery lasts, how big it should be, or how much
+      solar it needs.
+    </p>
+  </section>
+
+  <Calculator lang="en" />
+
+  <section class="prose" style="margin-top:2.5rem">
+    <h2>How the math works</h2>
+
+    <h3>1. Average load, not nameplate sum</h3>
+    <p>
+      A fridge is rated around 150 W, but its compressor runs roughly 30% of the time, so it consumes like
+      45 W on average. The calculator multiplies running watts by quantity and duty cycle to get the
+      <strong>average load</strong>, then multiplies by daily online hours to get <strong>energy per day</strong>.
+      That split is the difference between a realistic answer and one that is off by three times.
+    </p>
+
+    <h3>2. Usable energy, not nominal capacity</h3>
+    <p>
+      A 1,000 Wh battery does not deliver 1,000 Wh. Depth of discharge, inverter efficiency and cold
+      temperature each take a cut. With 90% DoD, 88% inverter efficiency and no temperature derating you
+      get about 792 Wh of usable energy.
+    </p>
+
+    <h3>3. Surge sizes the inverter, energy sizes the battery</h3>
+    <p>
+      Startup surge is the largest single motor or compressor inrush plus everything else still running. It
+      lasts a fraction of a second, so it is not counted as energy — but if it exceeds the inverter rating,
+      the inverter shuts down. The headroom card turns red when that happens.
+    </p>
+
+    <h3>4. Solar needs more than panel watts</h3>
+    <p>
+      Array sizing divides daily energy by peak sun hours <em>and</em> the whole chain: inverter, panel
+      temperature derating, MPPT, wiring and charging losses. Skipping those typically understates the
+      array by 30–40%.
+    </p>
+
+    <h2>Frequently asked</h2>
+    <details>
+      <summary>Why is my 1,500 W kettle not the biggest number?</summary>
+      <p>
+        Because the instant load and the energy per day answer different questions. A kettle pulls 1,500 W
+        for a few minutes; a fridge pulls 150 W all day. The kettle sets your inverter size, the fridge sets
+        your battery size.
+      </p>
+    </details>
+    <details>
+      <summary>Can I use this for CPAP backup?</summary>
+      <p>
+        Yes, and it is one of the most common uses. Enter the machine's rated watts (about 50 W without a
+        humidifier), 8 hours a night, and the number of nights you want to cover. For anything
+        life-sustaining, treat the result as a starting point and confirm with the device manual.
+      </p>
+    </details>
+    <details>
+      <summary>How accurate is the solar estimate?</summary>
+      <p>
+        It is a rough sizing figure. Real output depends on latitude, season, tilt, shading and weather.
+        For a year-round off-grid system, use the worst-month sun hours rather than the annual average.
+      </p>
+    </details>
+
+    <h2>Embed this calculator</h2>
+    <p>
+      The calculator is free to embed. Add this snippet to any page; it loads a stripped-down version and
+      resizes itself to fit.
+    </p>
+    <pre class="code">{embedCode}</pre>
+
+    <p style="margin-top:2rem">
+      Related: <a href={p.wattage}>appliance wattage chart</a> ·
+      <a href={p.guides}>guides</a> ·
+      <a href={p.method}>full methodology</a>
+    </p>
+  </section>
+</Base>

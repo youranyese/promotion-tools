@@ -1,0 +1,107 @@
+---
+import Base from '../../layouts/Base.astro';
+import { paths } from '../../i18n/ui';
+
+const p = paths('zh');
+const SITE = Astro.site ?? new URL('https://powercalc.example.com');
+const url = new URL('/zh/methodology/', SITE).href;
+
+const jsonld = [
+  {
+    '@context': 'https://schema.org',
+    '@type': 'BreadcrumbList',
+    itemListElement: [
+      { '@type': 'ListItem', position: 1, name: '计算器', item: new URL('/zh/', SITE).href },
+      { '@type': 'ListItem', position: 2, name: '计算方法', item: url },
+    ],
+  },
+];
+---
+
+<Base
+  title="计算方法与假设 — PowerCalc"
+  description="计算器背后的全部公式、默认值与假设，以及刻意不做的事情。"
+  lang="zh"
+  jsonld={jsonld}
+>
+  <article class="prose">
+    <h1>计算方法与假设</h1>
+    <p class="lede">这里没有任何专有内容。计算器给出的每个数字都来自下面的公式，输入全部可见、可改。</p>
+
+    <h2>符号与口径</h2>
+    <div class="table-scroll">
+      <table>
+        <thead>
+          <tr><th>符号</th><th>含义</th><th>单位</th></tr>
+        </thead>
+        <tbody>
+          <tr><td><code>P_i</code></td><td>铭牌运行功率</td><td>W</td></tr>
+          <tr><td><code>Q_i</code></td><td>数量</td><td>台</td></tr>
+          <tr><td><code>d_i</code></td><td>占空比：在线期间的平均负载率</td><td>0–1</td></tr>
+          <tr><td><code>h_i</code></td><td>每日在线小时（不是满载小时）</td><td>h</td></tr>
+          <tr><td><code>S_i</code></td><td>启动峰值</td><td>W</td></tr>
+          <tr><td><code>C</code></td><td>电池标称容量</td><td>Wh</td></tr>
+          <tr><td><code>η_inv</code></td><td>逆变效率</td><td>0–1</td></tr>
+          <tr><td><code>η_sys</code></td><td>太阳能链路效率（面板温度、MPPT、线损、充电）</td><td>0–1</td></tr>
+        </tbody>
+      </table>
+    </div>
+    <blockquote>
+      <p>
+        两个最常见的错误口径：<code>h_i</code> 是在线小时，不是满载小时；能量一律按交流侧计算。把在线小时再乘占空比当满载时长用，会把负载重复打折。
+      </p>
+    </blockquote>
+
+    <h2>公式</h2>
+    <pre class="code">P_inst  = Σ (P_i × Q_i)                              瞬时负载 → 决定逆变器
+P_avg   = Σ (P_i × Q_i × d_i)                        平均功耗 → 决定能量
+E_day   = Σ (P_i × Q_i × d_i × h_i)                  日耗电（交流侧）
+
+P_surge = max over i [ S_i × Q_i + (P_inst − P_i × Q_i) ]
+
+Runtime = C × η_inv × DoD × η_temp ÷ P_avg
+C_req   = E_target × N_days ÷ (DoD × η_inv × η_temp)
+
+P_solar = E_day ÷ (η_inv × η_sys × 峰值日照小时)
+T_charge = C × DoD_used ÷ min(P_solar × η_sys, 最大充电功率)</pre>
+
+    <h2>默认值</h2>
+    <div class="table-scroll">
+      <table>
+        <thead>
+          <tr><th>参数</th><th>默认值</th><th>依据</th></tr>
+        </thead>
+        <tbody>
+          <tr><td>逆变效率</td><td>0.88</td><td>便携机型常见区间 0.85–0.93</td></tr>
+          <tr><td>放电深度</td><td>磷酸铁锂 0.90 / 铅酸 0.50 / 三元 0.85</td><td>深放会缩短寿命，铅酸最敏感</td></tr>
+          <tr><td>温度系数</td><td>1.00</td><td>仅在低温环境下调；低于 0 °C 锂电池禁止充电</td></tr>
+          <tr><td>太阳能链路效率</td><td>0.72</td><td>面板温度降额、MPPT、线损与充电损耗合计</td></tr>
+          <tr><td>峰值日照小时</td><td>4.0</td><td>多数地区年均值，最差月明显更低</td></tr>
+          <tr><td>逆变器额定功率</td><td>2,000 W</td><td>仅用于启动峰值检查</td></tr>
+        </tbody>
+      </table>
+    </div>
+
+    <h2>刻意不包含</h2>
+    <ul>
+      <li>电池老化与循环衰减——三年的电池已不是标称容量。</li>
+      <li>上述综合效率之外的线损、接头损耗与待机功耗。</li>
+      <li>并联电池组的不均衡与 BMS 行为。</li>
+      <li>同时系数——所有负载按同时在线处理，属刻意保守。</li>
+      <li>全屋配电、EV 充电与并网发电。</li>
+    </ul>
+
+    <h2>启动峰值为什么这样算</h2>
+    <p>
+      峰值 = 最大单台冲击 + 其余设备仍在运行的功率。只取最大单台会低估；把每台的峰值直接相加又会高估。公式让每个设备轮流当「正在启动的那一台」，取最坏情况。
+    </p>
+    <p>峰值不计入能量消耗，因为它只持续极短时间；它只影响逆变器是否够用、电机能否启动。</p>
+
+    <h2>免责声明</h2>
+    <p>
+      结果基于典型参数估算。实际续航取决于设备铭牌功率、使用方式、环境温度、电池健康度与安装条件。医疗或生命支持设备备电，请以说明书与专业意见为准，并留足余量。
+    </p>
+
+    <p><a href={p.home}>← 返回计算器</a></p>
+  </article>
+</Base>

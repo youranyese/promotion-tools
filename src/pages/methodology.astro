@@ -1,0 +1,119 @@
+---
+import Base from '../layouts/Base.astro';
+import { paths } from '../i18n/ui';
+
+const p = paths('en');
+const SITE = Astro.site ?? new URL('https://powercalc.example.com');
+const url = new URL('/methodology/', SITE).href;
+
+const jsonld = [
+  {
+    '@context': 'https://schema.org',
+    '@type': 'BreadcrumbList',
+    itemListElement: [
+      { '@type': 'ListItem', position: 1, name: 'Calculator', item: new URL('/', SITE).href },
+      { '@type': 'ListItem', position: 2, name: 'Methodology', item: url },
+    ],
+  },
+];
+---
+
+<Base
+  title="Methodology & Assumptions — PowerCalc"
+  description="Every formula, default value and assumption behind the power and battery calculator, including what is deliberately left out."
+  lang="en"
+  jsonld={jsonld}
+>
+  <article class="prose">
+    <h1>Methodology &amp; assumptions</h1>
+    <p class="lede">
+      Nothing here is proprietary. Every number the calculator shows comes from the formulas below, with the
+      inputs you can see and change.
+    </p>
+
+    <h2>Symbols and conventions</h2>
+    <div class="table-scroll">
+      <table>
+        <thead>
+          <tr><th>Symbol</th><th>Meaning</th><th>Unit</th></tr>
+        </thead>
+        <tbody>
+          <tr><td><code>P_i</code></td><td>Nameplate running power</td><td>W</td></tr>
+          <tr><td><code>Q_i</code></td><td>Quantity</td><td>units</td></tr>
+          <tr><td><code>d_i</code></td><td>Duty cycle — average load while online</td><td>0–1</td></tr>
+          <tr><td><code>h_i</code></td><td>Hours online per day (not hours at full power)</td><td>h</td></tr>
+          <tr><td><code>S_i</code></td><td>Startup surge</td><td>W</td></tr>
+          <tr><td><code>C</code></td><td>Nominal battery capacity</td><td>Wh</td></tr>
+          <tr><td><code>η_inv</code></td><td>Inverter efficiency</td><td>0–1</td></tr>
+          <tr><td><code>η_sys</code></td><td>Solar chain efficiency (panel temperature, MPPT, wiring, charging)</td><td>0–1</td></tr>
+        </tbody>
+      </table>
+    </div>
+    <blockquote>
+      <p>
+        Two conventions cause most wrong answers: <code>h_i</code> is hours <em>online</em>, not hours at full
+        power; and all energy figures are AC-side unless stated otherwise. Multiplying hours by duty and then
+        also treating hours as run-time discounts the load twice.
+      </p>
+    </blockquote>
+
+    <h2>Formulas</h2>
+    <pre class="code">P_inst  = Σ (P_i × Q_i)                              instant load → inverter sizing
+P_avg   = Σ (P_i × Q_i × d_i)                        average load → energy
+E_day   = Σ (P_i × Q_i × d_i × h_i)                  daily energy, AC side
+
+P_surge = max over i [ S_i × Q_i + (P_inst − P_i × Q_i) ]
+
+Runtime = C × η_inv × DoD × η_temp ÷ P_avg
+C_req   = E_target × N_days ÷ (DoD × η_inv × η_temp)
+
+P_solar = E_day ÷ (η_inv × η_sys × peak sun hours)
+T_charge = C × DoD_used ÷ min(P_solar × η_sys, max charge power)</pre>
+
+    <h2>Default values</h2>
+    <div class="table-scroll">
+      <table>
+        <thead>
+          <tr><th>Parameter</th><th>Default</th><th>Why</th></tr>
+        </thead>
+        <tbody>
+          <tr><td>Inverter efficiency</td><td>0.88</td><td>Common range 0.85–0.93 for portable units</td></tr>
+          <tr><td>Depth of discharge</td><td>0.90 LiFePO₄ / 0.50 lead-acid / 0.85 NMC</td><td>Deeper cycling shortens life, lead-acid most of all</td></tr>
+          <tr><td>Temperature factor</td><td>1.00</td><td>Only reduce for cold ambient; below 0 °C Li-ion must not charge</td></tr>
+          <tr><td>Solar chain efficiency</td><td>0.72</td><td>Panel temperature derating, MPPT, wiring and charging losses combined</td></tr>
+          <tr><td>Peak sun hours</td><td>4.0</td><td>Annual average for much of the US and southern Europe; worst month is lower</td></tr>
+          <tr><td>Inverter rating</td><td>2,000 W</td><td>Typical mid-size portable unit; used only for the surge check</td></tr>
+        </tbody>
+      </table>
+    </div>
+
+    <h2>What is deliberately excluded</h2>
+    <ul>
+      <li>Battery aging and cycle degradation — a three-year-old pack is not at nameplate capacity.</li>
+      <li>Wiring, connector and standby losses beyond the lumped efficiencies above.</li>
+      <li>Parallel battery bank imbalance and BMS behaviour.</li>
+      <li>Load coincidence factors — every load is assumed online at the same time, which is conservative.</li>
+      <li>Whole-home distribution, EV charging and grid-tied generation.</li>
+    </ul>
+
+    <h2>Why surge is calculated the way it is</h2>
+    <p>
+      Surge is the largest single inrush plus everything else that is still running. Taking only the largest
+      appliance understates the peak; adding every appliance's surge overstates it. The formula walks each
+      device as the "starting" one and keeps the worst case.
+    </p>
+    <p>
+      Surge is not counted as energy because it lasts a fraction of a second. It matters only for the inverter
+      rating and for whether a motor can start at all.
+    </p>
+
+    <h2>Disclaimer</h2>
+    <p>
+      Results are estimates built on typical parameters. Actual runtime depends on the nameplate power of your
+      devices, how they are used, ambient temperature, battery health and installation. For medical or
+      life-safety backup, follow the device manual and a professional's advice, and keep a generous margin.
+    </p>
+
+    <p><a href={p.home}>← Back to the calculator</a></p>
+  </article>
+</Base>

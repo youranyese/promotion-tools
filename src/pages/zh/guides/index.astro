@@ -1,0 +1,28 @@
+---
+import Base from '../../../layouts/Base.astro';
+import { GUIDES_ZH } from '../../../data/guides';
+import { paths } from '../../../i18n/ui';
+
+const p = paths('zh');
+---
+
+<Base
+  title="方法指南 — 电池、冰箱与太阳能的算术"
+  description="三篇以算术为主的短文：电池能让冰箱撑多久、CPAP 需要多大电池、离网太阳能板怎么配。"
+  lang="zh"
+>
+  <section class="page-head">
+    <h1>方法指南</h1>
+    <p class="lede">备电话题里最常出现、也最常被答错的三个问题，用数字回答。</p>
+  </section>
+
+  <div class="guide-grid">
+    {GUIDES_ZH.map((g) => (
+      <article class="card guide-card">
+        <h3><a href={`${p.guides}${g.slug}/`}>{g.title}</a></h3>
+        <p>{g.description}</p>
+        <a href={`${p.guides}${g.slug}/`} aria-label={`阅读：${g.title}`}>阅读 →</a>
+      </article>
+    ))}
+  </div>
+</Base>

@@ -1,0 +1,19 @@
+---
+import Base from '../layouts/Base.astro';
+import Calculator from '../components/Calculator.astro';
+---
+
+<Base
+  title="PowerCalc — power & battery calculator (embed)"
+  description="Embeddable power, battery runtime and solar sizing calculator."
+  lang="en"
+  noindex
+  bare
+>
+  <div style="padding:0.75rem 0.75rem 0">
+    <Calculator lang="en" embed />
+    <p class="fine" style="margin:0.5rem 0 0.75rem">
+      <a href="https://powercalc.example.com/">PowerCalc</a> — free power &amp; battery calculator
+    </p>
+  </div>
+</Base>

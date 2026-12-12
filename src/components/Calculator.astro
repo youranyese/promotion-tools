@@ -1,0 +1,1255 @@
+---
+import { calculate } from '../lib/calculations';
+import type { Device, Inputs, Result } from '../lib/calculations';
+import { defaultInput, PRESETS, presetInput } from '../data/presets';
+import { APPLIANCES, APPLIANCE_MAP } from '../data/appliances';
+import { CHEMISTRIES } from '../data/chemistries';
+import { CALC_STRINGS } from '../i18n/calc';
+import { deviceRowHTML, numberFieldHTML } from '../lib/template';
+import {
+  detailsHTML,
+  heroFor,
+  heroHTML,
+  inlineWarnings,
+  ladderHTML,
+  secondaryHTML,
+  warningsHTML,
+} from '../lib/view';
+import { fmtW, fmtWh } from '../lib/format';
+
+interface Props {
+  lang?: 'en' | 'zh';
+  embed?: boolean;
+}
+
+const { lang = 'en', embed = false } = Astro.props;
+const s = CALC_STRINGS[lang];
+
+const localize = (devices: Device[]): Device[] =>
+  devices.map((d) =>
+    d.id === 'x' ? d : { ...d, name: APPLIANCE_MAP[d.id]?.name[lang] ?? d.name },
+  );
+
+const base = defaultInput();
+const initial: Inputs = { ...base, devices: localize(base.devices) };
+const r: Result = calculate(initial);
+const hero = heroFor(r, initial.mode, s, initial.capacity);
+const inline = inlineWarnings(r, s);
+
+const QUICK_ADD = ['fridge', 'router', 'cpap', 'light', 'laptop', 'portable-fridge']
+  .map((id) => APPLIANCES.find((a) => a.id === id))
+  .filter((a): a is (typeof APPLIANCES)[number] => Boolean(a));
+
+const capacityChips = [500, 1000, 2000, 3000].map((c) => ({
+  field: 'capacity',
+  value: c,
+  label: fmtWh(c),
+}));
+const hoursChips = [4, 8, 12, 24].map((h) => ({
+  field: 'targetHours',
+  value: h,
+  label: `${h} h`,
+}));
+const daysChips = [1, 2, 3].map((d) => ({
+  field: 'days',
+  value: d,
+  label: `${d} ${s.units.days}`,
+}));
+const pshChips = [3, 4, 5].map((p) => ({ field: 'psh', value: p, label: `${p} h` }));
+
+const boot = {
+  lang,
+  embed,
+  brand: 'PowerCalc',
+  appliances: APPLIANCES.map((a) => ({
+    id: a.id,
+    name: a.name[lang],
+    watts: a.watts,
+    surge: a.surge,
+    dutyHint: a.dutyHint,
+    hoursHint: a.hoursHint,
+    period: a.period,
+  })),
+  presets: PRESETS.map((p) => ({
+    id: p.id,
+    name: p.name[lang],
+    hint: p.hint[lang],
+    input: presetInput(p.id),
+  })),
+};
+---
+
+<div class="calc" data-calc data-mode={initial.mode} data-lang={lang}>
+  <div class="calc__top">
+    <div class="scenarios" role="group" aria-label={s.scenarios.title}>
+      <span class="scenarios__l">{s.scenarios.title}</span>
+      {PRESETS.map((p) => (
+        <button type="button" class="scenario" data-preset={p.id} aria-pressed="false" title={p.hint[lang]}>
+          {p.name[lang]}
+        </button>
+      ))}
+      <span class="tag" data-preset-dirty hidden>{s.scenarios.modified}</span>
+    </div>
+
+    <div class="calc__modes" role="group" aria-label={s.modeLabel}>
+      {(['runtime', 'capacity', 'solar'] as const).map((m) => (
+        <button
+          type="button"
+          class="mode"
+          data-mode-btn={m}
+          aria-pressed={initial.mode === m ? 'true' : 'false'}
+        >{s.modes[m]}</button>
+      ))}
+    </div>
+    <p class="modehint" data-modehint>{s.modeHints[initial.mode]}</p>
+    <p class="scenarios__note" data-preset-note hidden></p>
+  </div>
+
+  <div class="calc__grid">
+    <div class="calc__col calc__in">
+      <fieldset class="card card--loads">
+        <legend>{s.devices.title}</legend>
+        <div class="card__head">
+          <p class="card__sub">{s.devices.subtitle}</p>
+          <button type="button" class="btn btn--sm" data-clear>{s.devices.clear}</button>
+        </div>
+
+        <div class="addsearch">
+          <input
+            type="search"
+            data-add-search
+            list="appliance-options"
+            placeholder={s.devices.search}
+            aria-label={s.devices.search}
+            autocomplete="off"
+          >
+          <button type="button" class="btn" data-add-search-btn>{s.devices.add}</button>
+        </div>
+        <datalist id="appliance-options">
+          {APPLIANCES.map((a) => (
+            <option value={a.name[lang]}>{a.name[lang]} · {fmtW(a.watts)}</option>
+          ))}
+        </datalist>
+        <div class="quickadd" role="group" aria-label={s.devices.quickAdd}>
+          {QUICK_ADD.map((a) => (
+            <button type="button" class="chip" data-quick-add={a.id}>{a.name[lang]}</button>
+          ))}
+        </div>
+
+        <div data-devices set:html={initial.devices.map((d, i) => deviceRowHTML(d, i, s, r.eDay)).join('')}></div>
+        <button type="button" class="btn btn--ghost addcustom" data-add-custom>{s.devices.addCustom}</button>
+      </fieldset>
+
+      <fieldset class="card card--battery">
+        <legend>{s.battery.title}</legend>
+        <p class="card__sub">{s.battery.subtitle}</p>
+        <div class="fgrid">
+          <Fragment set:html={numberFieldHTML({
+            label: s.battery.capacity,
+            attr: 'data-sys="capacity"',
+            value: initial.capacity,
+            min: 50,
+            max: 30000,
+            step: 50,
+            inputmode: 'numeric',
+            wrap: 'fld fld--span2',
+            chips: capacityChips,
+          }, s)} />
+          <label class="fld fld--full-sm">
+            <span class="fld__l">{s.battery.chemistry}</span>
+            <select data-sys="chemistry">
+              {CHEMISTRIES.map((c) => (
+                <option value={c.id} selected={initial.chemistry === c.id}>{c.label[lang]}</option>
+              ))}
+            </select>
+          </label>
+        </div>
+        <p class="fine fine--value">{s.battery.usable}: <strong data-usable>{fmtWh(r.usableWh)}</strong></p>
+        <details class="adv">
+          <summary>{s.battery.advanced}</summary>
+          <div class="fgrid">
+            <Fragment set:html={numberFieldHTML({
+              label: s.battery.dod,
+              attr: 'data-sys="dod"',
+              value: Math.round(initial.dod * 100),
+              min: 5,
+              max: 100,
+              step: 5,
+              inputmode: 'numeric',
+              help: 'dod',
+            }, s)} />
+            <Fragment set:html={numberFieldHTML({
+              label: s.battery.tempFactor,
+              attr: 'data-sys="tempFactor"',
+              value: Math.round(initial.tempFactor * 100),
+              min: 30,
+              max: 100,
+              step: 5,
+              inputmode: 'numeric',
+            }, s)} />
+          </div>
+          <p class="fine" style="margin-top:.5rem">{s.battery.tempHint}</p>
+        </details>
+        <p class="inlinewarn" data-inline="battery">{inline.battery}</p>
+      </fieldset>
+
+      <fieldset class="card card--system">
+        <legend>{s.system.title}</legend>
+        <p class="card__sub">{s.system.subtitle}</p>
+        <div class="fgrid">
+          <Fragment set:html={numberFieldHTML({
+            label: s.system.targetHours,
+            attr: 'data-sys="targetHours"',
+            value: initial.targetHours,
+            min: 0,
+            max: 24,
+            step: 0.5,
+            inputmode: 'decimal',
+            extra: 'data-only="capacity"',
+            chips: hoursChips,
+          }, s)} />
+          <Fragment set:html={numberFieldHTML({
+            label: s.system.days,
+            attr: 'data-sys="days"',
+            value: initial.days,
+            min: 1,
+            max: 14,
+            step: 1,
+            inputmode: 'numeric',
+            extra: 'data-only="capacity"',
+            chips: daysChips,
+          }, s)} />
+          <Fragment set:html={numberFieldHTML({
+            label: s.system.psh,
+            attr: 'data-sys="psh"',
+            value: initial.psh,
+            min: 1,
+            max: 8,
+            step: 0.5,
+            inputmode: 'decimal',
+            extra: 'data-only="solar"',
+            help: 'psh',
+            chips: pshChips,
+          }, s)} />
+          <Fragment set:html={numberFieldHTML({
+            label: s.system.inverter,
+            attr: 'data-sys="inverterWatts"',
+            value: initial.inverterWatts,
+            min: 100,
+            max: 15000,
+            step: 100,
+            inputmode: 'numeric',
+            warn: { key: 'inverter', text: inline.inverter },
+          }, s)} />
+        </div>
+        <details class="adv">
+          <summary>{s.system.advanced}</summary>
+          <div class="fgrid">
+            <Fragment set:html={numberFieldHTML({
+              label: s.system.etaInv,
+              attr: 'data-sys="etaInv"',
+              value: Math.round(initial.etaInv * 100),
+              min: 50,
+              max: 98,
+              step: 1,
+              inputmode: 'numeric',
+            }, s)} />
+            <Fragment set:html={numberFieldHTML({
+              label: s.system.etaSys,
+              attr: 'data-sys="etaSys"',
+              value: Math.round(initial.etaSys * 100),
+              min: 30,
+              max: 95,
+              step: 1,
+              inputmode: 'numeric',
+              extra: 'data-only="solar"',
+              help: 'etaSys',
+            }, s)} />
+            <Fragment set:html={numberFieldHTML({
+              label: s.system.chargeLimit,
+              attr: 'data-sys="chargeLimitW"',
+              value: initial.chargeLimitW,
+              min: 0,
+              max: 15000,
+              step: 50,
+              inputmode: 'numeric',
+              extra: 'data-only="solar"',
+              placeholder: s.system.unlimited,
+              hint: s.system.unlimited,
+            }, s)} />
+          </div>
+        </details>
+      </fieldset>
+
+    </div>
+
+    <div class="calc__col calc__out">
+      <div class="card results" data-results>
+        <div data-hero-host set:html={heroHTML(r, initial.mode, s, initial.capacity)}></div>
+        <div class="warnlist" data-warnings set:html={warningsHTML(r, s)}></div>
+        <div class="stats stats--secondary" data-stats set:html={secondaryHTML(r, initial.mode, s)}></div>
+        <div data-ladder set:html={ladderHTML(initial, s)}></div>
+        <p class="sr-only" data-status aria-live="polite"></p>
+      </div>
+
+      <div class="card results-more">
+        <div class="actions">
+          <button type="button" class="btn btn--primary" data-act="copy-link">{s.actions.copyLink}</button>
+          <button type="button" class="btn" data-act="copy-text">{s.actions.copyText}</button>
+          <button type="button" class="btn" data-act="png">{s.actions.exportPng}</button>
+          <button type="button" class="btn btn--ghost" data-act="reset">{s.actions.reset}</button>
+        </div>
+        <details class="details" data-details>
+          <summary>{s.details.title}</summary>
+          <div data-detail-body set:html={detailsHTML(r, initial, s)}></div>
+        </details>
+      </div>
+    </div>
+  </div>
+
+  <div class="resultbar" data-resultbar>
+    <div class="resultbar__modes" role="group" aria-label={s.modeLabel}>
+      {(['runtime', 'capacity', 'solar'] as const).map((m) => (
+        <button
+          type="button"
+          class="resultbar__mode"
+          data-mode-btn={m}
+          aria-pressed={initial.mode === m ? 'true' : 'false'}
+        >{s.modeShort[m]}</button>
+      ))}
+    </div>
+    <strong class="resultbar__v" data-resultbar-v>{hero.value}</strong>
+    <button type="button" class="resultbar__go">{s.resultbar.details}</button>
+  </div>
+</div>
+
+<script type="application/json" id="calc-boot" set:html={JSON.stringify(boot)}></script>
+
+<script>
+  import { calculate, type Device, type Inputs, type Result } from '../lib/calculations';
+  import { decodeState, encodeState, HASH_PREFIX } from '../lib/state';
+  import { deviceRowHTML, escapeHTML as esc } from '../lib/template';
+  import {
+    detailsHTML,
+    heroHTML,
+    inlineWarnings,
+    ladderHTML,
+    secondaryHTML,
+    summaryText,
+    warningsHTML,
+    resultSVG,
+  } from '../lib/view';
+  import { CALC_STRINGS } from '../i18n/calc';
+  import { CHEMISTRY_MAP } from '../data/chemistries';
+  import { fmtH, fmtW, fmtWh } from '../lib/format';
+
+  type Boot = {
+    lang: 'en' | 'zh';
+    embed: boolean;
+    brand: string;
+    appliances: Array<{ id: string; name: string; watts: number; surge: number; dutyHint: number; hoursHint: number; period: Device['period'] }>;
+    presets: Array<{ id: string; name: string; hint: string; input: Inputs }>;
+  };
+
+  const root = document.querySelector<HTMLElement>('[data-calc]');
+  const bootEl = document.getElementById('calc-boot');
+
+  if (root && bootEl) {
+    const boot = JSON.parse(bootEl.textContent || '{}') as Boot;
+    const S = CALC_STRINGS[boot.lang];
+    const KEY = 'pc.state.v1';
+    const $ = <T extends Element>(sel: string) => root.querySelector<T>(sel);
+
+    const localize = (devices: Device[]): Device[] =>
+      devices.map((d) => {
+        if (d.id === 'x') return d;
+        const a = boot.appliances.find((x) => x.id === d.id);
+        return a ? { ...d, name: a.name } : d;
+      });
+
+    const clone = (input: Inputs): Inputs => JSON.parse(JSON.stringify(input)) as Inputs;
+
+    const clampNum = (v: number, min: number, max: number, fallback: number): number =>
+      Number.isFinite(v) ? Math.min(max, Math.max(min, v)) : fallback;
+
+    const scrollBehavior = (): ScrollBehavior =>
+      window.matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth';
+
+    let state: Inputs = load();
+    let last: Result = calculate(state);
+    let activePreset: string | null = null;
+    for (const p of boot.presets) {
+      const candidate = { ...clone(p.input), devices: localize(p.input.devices) };
+      if (encodeState(candidate) === encodeState(state)) {
+        activePreset = p.id;
+        break;
+      }
+    }
+    let dirty = false;
+    let urlTimer = 0;
+    let titleTimer = 0;
+    let announceTimer = 0;
+    let renderTimer = 0;
+    let toastTimer = 0;
+    let toastEl: HTMLElement | null = null;
+    let helpEl: HTMLElement | null = null;
+    let helpBtn: HTMLElement | null = null;
+    const undoStack: Inputs[] = [];
+
+    function load(): Inputs {
+      const fromHash = decodeState(location.hash);
+      if (fromHash) return { ...fromHash, devices: localize(fromHash.devices) };
+      try {
+        const raw = localStorage.getItem(KEY);
+        if (raw) {
+          const stored = decodeState(raw);
+          if (stored) return { ...stored, devices: localize(stored.devices) };
+        }
+      } catch {
+        /* storage may be blocked */
+      }
+      return { ...clone(boot.presets[0]!.input), devices: localize(boot.presets[0]!.input.devices) };
+    }
+
+    function renderDevices(): void {
+      const host = $('[data-devices]');
+      if (!host) return;
+      host.innerHTML = state.devices.length
+        ? state.devices.map((d, i) => deviceRowHTML(d, i, S, last.eDay)).join('')
+        : `<p class="fine">${esc(S.devices.empty)}</p>`;
+    }
+
+    function syncSystemInputs(): void {
+      const set = (field: string, value: string): void => {
+        const el = $<HTMLInputElement | HTMLSelectElement>(`[data-sys="${field}"]`);
+        if (el && el.value !== value) el.value = value;
+      };
+      set('capacity', String(state.capacity));
+      set('chemistry', state.chemistry);
+      set('dod', String(Math.round(state.dod * 100)));
+      set('tempFactor', String(Math.round(state.tempFactor * 100)));
+      set('etaInv', String(Math.round(state.etaInv * 100)));
+      set('etaSys', String(Math.round(state.etaSys * 100)));
+      set('psh', String(state.psh));
+      set('days', String(state.days));
+      set('targetHours', String(state.targetHours));
+      set('inverterWatts', String(state.inverterWatts));
+      set('chargeLimitW', String(state.chargeLimitW));
+    }
+
+    function deviceValue(d: Device, field: string): string | number {
+      if (field === 'watts') return d.watts;
+      if (field === 'hours') return d.hours;
+      if (field === 'qty') return d.qty;
+      if (field === 'duty') return Math.round(d.duty * 100);
+      if (field === 'surge') return d.surge || '';
+      return '';
+    }
+
+    function updateDeviceMeta(): void {
+      for (const row of root.querySelectorAll<HTMLElement>('[data-device-row]')) {
+        const d = state.devices[Number(row.dataset.index)];
+        const el = row.querySelector<HTMLElement>('[data-dev-use]');
+        if (!d || !el) continue;
+        const wh = d.watts * d.qty * clampNum(d.duty, 0, 1, 0) * clampNum(d.hours, 0, 24, 0);
+        const pct = last.eDay > 0 ? (wh / last.eDay) * 100 : 0;
+        el.textContent = wh > 0 ? `≈ ${fmtWh(wh)} ${S.units.perDay} · ${Math.round(pct)}%` : '';
+      }
+    }
+
+    function setInline(): void {
+      const w = inlineWarnings(last, S);
+      const inv = $('[data-inline="inverter"]');
+      if (inv) inv.textContent = w.inverter;
+      const bat = $('[data-inline="battery"]');
+      if (bat) bat.textContent = w.battery;
+    }
+
+    function updateResultBar(): void {
+      const v = $('[data-resultbar-v]');
+      if (v) v.textContent = primaryValue();
+    }
+
+    function updateChips(): void {
+      for (const chip of root.querySelectorAll<HTMLElement>('[data-chip-field]')) {
+        const field = chip.dataset.chipField;
+        if (!field) continue;
+        const input = $<HTMLInputElement>(`[data-sys="${field}"]`);
+        chip.setAttribute('aria-pressed', String(Boolean(input && input.value === chip.dataset.chipValue)));
+      }
+    }
+
+    function render(): void {
+      window.clearTimeout(renderTimer);
+      last = calculate(state);
+      root.dataset.mode = state.mode;
+
+      for (const btn of root.querySelectorAll<HTMLButtonElement>('[data-mode-btn]')) {
+        btn.setAttribute('aria-pressed', String(btn.dataset.modeBtn === state.mode));
+      }
+      const hint = $('[data-modehint]');
+      if (hint) hint.textContent = S.modeHints[state.mode];
+
+      const hero = $('[data-hero-host]');
+      if (hero) hero.innerHTML = heroHTML(last, state.mode, S, state.capacity);
+      const warn = $('[data-warnings]');
+      if (warn) warn.innerHTML = warningsHTML(last, S);
+      const stats = $('[data-stats]');
+      if (stats) stats.innerHTML = secondaryHTML(last, state.mode, S);
+      const ladder = $('[data-ladder]');
+      if (ladder) ladder.innerHTML = ladderHTML(state, S);
+
+      const details = $<HTMLDetailsElement>('[data-details]');
+      const open = details?.open ?? false;
+      const body = $('[data-detail-body]');
+      if (body) body.innerHTML = detailsHTML(last, state, S);
+      if (details) details.open = open;
+
+      setInline();
+      updateDeviceMeta();
+      updateResultBar();
+      updateChips();
+      const usable = $('[data-usable]');
+      if (usable) usable.textContent = fmtWh(last.usableWh);
+
+      const clear = $<HTMLButtonElement>('[data-clear]');
+      if (clear) clear.disabled = state.devices.length === 0;
+
+      queueUrlSync();
+      queueAnnounce();
+      if (location.hash.startsWith(HASH_PREFIX)) queueTitle();
+      if (boot.embed) postHeight();
+    }
+
+    function primaryValue(): string {
+      if (state.mode === 'runtime') return fmtH(last.runtime);
+      if (state.mode === 'capacity') return fmtWh(last.cReq);
+      return fmtW(last.pSolar);
+    }
+
+    function queueTitle(): void {
+      window.clearTimeout(titleTimer);
+      titleTimer = window.setTimeout(() => {
+        if (!boot.embed) document.title = `${S.modes[state.mode]} ${primaryValue()} — ${boot.brand}`;
+      }, 400);
+    }
+
+    function queueAnnounce(): void {
+      const status = $('[data-status]');
+      if (!status) return;
+      window.clearTimeout(announceTimer);
+      announceTimer = window.setTimeout(() => {
+        status.textContent = `${S.modes[state.mode]} ${primaryValue()}`;
+      }, 800);
+    }
+
+    function shareUrl(): string {
+      return `${location.origin}${location.pathname}${HASH_PREFIX}${encodeState(state)}`;
+    }
+
+    function queueUrlSync(): void {
+      window.clearTimeout(urlTimer);
+      urlTimer = window.setTimeout(() => {
+        try {
+          history.replaceState(null, '', `${location.pathname}${location.search}${HASH_PREFIX}${encodeState(state)}`);
+        } catch {
+          /* ignore */
+        }
+        try {
+          localStorage.setItem(KEY, `${HASH_PREFIX}${encodeState(state)}`);
+        } catch {
+          /* ignore */
+        }
+      }, 250);
+    }
+
+    function save(): void {
+      try {
+        localStorage.setItem(KEY, `${HASH_PREFIX}${encodeState(state)}`);
+      } catch {
+        /* ignore */
+      }
+    }
+
+    function flash(msg: string, btn?: HTMLButtonElement): void {
+      const status = $('[data-status]');
+      if (status) status.textContent = msg;
+      if (btn) {
+        const prev = btn.textContent;
+        btn.textContent = msg;
+        window.setTimeout(() => {
+          btn.textContent = prev;
+        }, 1600);
+      }
+    }
+
+    async function copyText(text: string, btn?: HTMLButtonElement): Promise<void> {
+      try {
+        await navigator.clipboard.writeText(text);
+        flash(S.actions.copied, btn);
+      } catch {
+        const ta = document.createElement('textarea');
+        ta.value = text;
+        ta.setAttribute('readonly', '');
+        ta.style.position = 'fixed';
+        ta.style.opacity = '0';
+        document.body.appendChild(ta);
+        ta.select();
+        document.execCommand('copy');
+        ta.remove();
+        flash(S.actions.copied, btn);
+      }
+    }
+
+    function download(blob: Blob, name: string): void {
+      const a = document.createElement('a');
+      a.href = URL.createObjectURL(blob);
+      a.download = name;
+      a.click();
+      window.setTimeout(() => URL.revokeObjectURL(a.href), 2000);
+    }
+
+    function exportPng(): void {
+      const svg = resultSVG(last, state, S, {
+        brand: boot.brand,
+        url: shareUrl(),
+        title: boot.lang === 'zh' ? '功率与备电估算' : 'Power & battery estimate',
+      });
+      const url = URL.createObjectURL(new Blob([svg], { type: 'image/svg+xml;charset=utf-8' }));
+      const img = new Image();
+      img.onload = () => {
+        const canvas = document.createElement('canvas');
+        canvas.width = 2400;
+        canvas.height = 1350;
+        const ctx = canvas.getContext('2d');
+        if (ctx) {
+          ctx.fillStyle = '#ffffff';
+          ctx.fillRect(0, 0, canvas.width, canvas.height);
+          ctx.drawImage(img, 0, 0, canvas.width, canvas.height);
+          canvas.toBlob((blob) => {
+            if (blob) {
+              const d = new Date();
+              const stamp = `${d.getFullYear()}${String(d.getMonth() + 1).padStart(2, '0')}${String(d.getDate()).padStart(2, '0')}`;
+              download(blob, `powercalc-${stamp}.png`);
+            }
+          }, 'image/png');
+        }
+        URL.revokeObjectURL(url);
+      };
+      img.onerror = () => URL.revokeObjectURL(url);
+      img.src = url;
+    }
+
+    function postHeight(): void {
+      try {
+        parent.postMessage({ type: 'pc-height', height: document.documentElement.scrollHeight }, '*');
+      } catch {
+        /* ignore */
+      }
+    }
+
+    // ---- undo, toast, preset state ----
+    function pushUndo(): void {
+      undoStack.push(clone(state));
+      if (undoStack.length > 10) undoStack.shift();
+    }
+
+    function showToast(msg: string): void {
+      if (!toastEl) {
+        toastEl = document.createElement('div');
+        toastEl.className = 'toast';
+        toastEl.setAttribute('role', 'status');
+        const text = document.createElement('span');
+        text.dataset.toastMsg = '';
+        const btn = document.createElement('button');
+        btn.type = 'button';
+        btn.className = 'toast__btn';
+        btn.textContent = S.actions.undo;
+        btn.addEventListener('click', () => {
+          hideToast();
+          undo();
+        });
+        toastEl.append(text, btn);
+        document.body.appendChild(toastEl);
+      }
+      const text = toastEl.querySelector<HTMLElement>('[data-toast-msg]');
+      if (text) text.textContent = msg;
+      toastEl.classList.add('is-on');
+      window.clearTimeout(toastTimer);
+      toastTimer = window.setTimeout(hideToast, 6000);
+    }
+
+    function hideToast(): void {
+      toastEl?.classList.remove('is-on');
+    }
+
+    function undo(): void {
+      const item = undoStack.pop();
+      if (!item) return;
+      state = item;
+      activePreset = null;
+      dirty = true;
+      hidePresetNote();
+      updatePresetUI();
+      syncSystemInputs();
+      renderDevices();
+      render();
+      hideToast();
+    }
+
+    function updatePresetUI(): void {
+      for (const b of root.querySelectorAll<HTMLElement>('[data-preset]')) {
+        b.setAttribute('aria-pressed', String(b.dataset.preset === activePreset));
+      }
+      const badge = $<HTMLElement>('[data-preset-dirty]');
+      if (badge) badge.hidden = !dirty;
+    }
+
+    function showPresetNote(p: Boot['presets'][number]): void {
+      const note = $<HTMLElement>('[data-preset-note]');
+      if (!note) return;
+      note.textContent = `${S.scenarios.applied} · ${p.name} · ${S.modes[state.mode]}`;
+      note.hidden = false;
+    }
+
+    function hidePresetNote(): void {
+      const note = $<HTMLElement>('[data-preset-note]');
+      if (note) note.hidden = true;
+    }
+
+    function markDirty(): void {
+      dirty = true;
+      activePreset = null;
+      hidePresetNote();
+      updatePresetUI();
+    }
+
+    function applyPreset(p: Boot['presets'][number]): void {
+      pushUndo();
+      state = { ...clone(p.input), devices: localize(p.input.devices) };
+      activePreset = p.id;
+      dirty = false;
+      updatePresetUI();
+      syncSystemInputs();
+      renderDevices();
+      render();
+      showPresetNote(p);
+    }
+
+    function resetAll(): void {
+      pushUndo();
+      const p = boot.presets[0]!;
+      state = { ...clone(p.input), devices: localize(p.input.devices) };
+      activePreset = null;
+      dirty = false;
+      hidePresetNote();
+      updatePresetUI();
+      syncSystemInputs();
+      renderDevices();
+      render();
+      showToast(S.actions.resetDone);
+    }
+
+    // ---- device add/remove ----
+    function highlightFirstRow(): HTMLElement | null {
+      const rows = root.querySelectorAll<HTMLElement>('[data-device-row]');
+      const row = rows[0];
+      if (!row) return null;
+      row.scrollIntoView({ block: 'nearest', behavior: scrollBehavior() });
+      row.classList.add('is-flash');
+      window.setTimeout(() => row.classList.remove('is-flash'), 1000);
+      return row;
+    }
+
+    function addAppliance(id: string): void {
+      const a = boot.appliances.find((x) => x.id === id);
+      if (!a) return;
+      pushUndo();
+      state.devices.unshift({
+        id: a.id,
+        name: a.name,
+        watts: a.watts,
+        surge: a.surge,
+        qty: 1,
+        hours: a.hoursHint,
+        duty: a.dutyHint,
+        period: a.period,
+      });
+      markDirty();
+      renderDevices();
+      render();
+      const row = highlightFirstRow();
+      row?.querySelector<HTMLInputElement>('[data-dev="watts"]')?.focus();
+      showToast(`${S.devices.added}: ${a.name}`);
+    }
+
+    function addCustom(): void {
+      pushUndo();
+      state.devices.unshift({
+        id: 'x',
+        name: S.devices.customName,
+        watts: 100,
+        surge: 0,
+        qty: 1,
+        hours: 4,
+        duty: 1,
+        period: 'allDay',
+      });
+      markDirty();
+      renderDevices();
+      render();
+      const row = highlightFirstRow();
+      if (row) {
+        row.classList.add('is-open');
+        const toggle = row.querySelector<HTMLElement>('[data-toggle-adv]');
+        if (toggle) {
+          toggle.setAttribute('aria-expanded', 'true');
+          toggle.textContent = S.devices.less;
+        }
+        row.querySelector<HTMLInputElement>('[data-dev="name"]')?.focus();
+      }
+      showToast(S.devices.added);
+    }
+
+    function removeDevice(idx: number): void {
+      if (!state.devices[idx]) return;
+      pushUndo();
+      state.devices.splice(idx, 1);
+      markDirty();
+      renderDevices();
+      render();
+      showToast(S.devices.removed);
+    }
+
+    function clearDevices(): void {
+      if (!state.devices.length) return;
+      pushUndo();
+      state.devices = [];
+      markDirty();
+      renderDevices();
+      render();
+      showToast(S.devices.cleared);
+      $<HTMLInputElement>('[data-add-search]')?.focus();
+    }
+
+    function commitSearch(): void {
+      const input = $<HTMLInputElement>('[data-add-search]');
+      if (!input) return;
+      const q = input.value.trim().toLowerCase();
+      if (!q) return;
+      const exact = boot.appliances.find((a) => a.name.toLowerCase() === q);
+      const partial = boot.appliances.find((a) => a.name.toLowerCase().includes(q));
+      const a = exact ?? partial;
+      if (!a) {
+        input.setAttribute('aria-invalid', 'true');
+        return;
+      }
+      input.removeAttribute('aria-invalid');
+      input.value = '';
+      addAppliance(a.id);
+    }
+
+    function highlightDevice(name: string): void {
+      for (const row of root.querySelectorAll<HTMLElement>('[data-device-row]')) {
+        const d = state.devices[Number(row.dataset.index)];
+        if (!d || d.name !== name) continue;
+        row.scrollIntoView({ block: 'nearest', behavior: scrollBehavior() });
+        row.classList.add('is-flash');
+        window.setTimeout(() => row.classList.remove('is-flash'), 1000);
+        return;
+      }
+    }
+
+    // ---- help popover ----
+    function closeHelp(): void {
+      helpBtn?.setAttribute('aria-expanded', 'false');
+      helpEl?.remove();
+      helpEl = null;
+      helpBtn = null;
+    }
+
+    function toggleHelp(btn: HTMLElement): void {
+      if (helpEl && helpBtn === btn) {
+        closeHelp();
+        return;
+      }
+      closeHelp();
+      const key = btn.dataset.help;
+      const text = key ? (S.help as Record<string, string>)[key] : '';
+      if (!text) return;
+      helpEl = document.createElement('div');
+      helpEl.className = 'helppop';
+      helpEl.setAttribute('role', 'tooltip');
+      helpEl.textContent = text;
+      document.body.appendChild(helpEl);
+      helpBtn = btn;
+      btn.setAttribute('aria-expanded', 'true');
+      const rect = btn.getBoundingClientRect();
+      const width = Math.min(280, window.innerWidth - 24);
+      const estimated = 140;
+      const top =
+        rect.bottom + 8 + estimated > window.innerHeight
+          ? Math.max(12, rect.top - estimated - 8)
+          : rect.bottom + 8;
+      helpEl.style.width = `${width}px`;
+      helpEl.style.left = `${Math.min(Math.max(12, rect.left - 8), window.innerWidth - width - 12)}px`;
+      helpEl.style.top = `${top}px`;
+    }
+
+    // ---- input handling ----
+    function scheduleRender(): void {
+      window.clearTimeout(renderTimer);
+      renderTimer = window.setTimeout(() => render(), 180);
+    }
+
+    function applyDevice(index: number, field: string, raw: string): boolean {
+      const d = state.devices[index];
+      if (!d) return false;
+      if (field === 'name') {
+        d.name = raw.slice(0, 40);
+        return false;
+      }
+      const v = Number(raw);
+      if (field === 'period') {
+        if (raw === 'allDay' || raw === 'day' || raw === 'night' || raw === 'custom') d.period = raw;
+        return true;
+      }
+      if (!Number.isFinite(v)) return false;
+      if (field === 'watts') d.watts = clampNum(v, 0, 5000, d.watts);
+      else if (field === 'surge') d.surge = clampNum(v, 0, 30000, 0);
+      else if (field === 'qty') d.qty = Math.round(clampNum(v, 1, 20, d.qty));
+      else if (field === 'hours') d.hours = clampNum(v, 0, 24, d.hours);
+      else if (field === 'duty') d.duty = clampNum(v, 5, 100, Math.round(d.duty * 100)) / 100;
+      else return false;
+      return true;
+    }
+
+    function applySystem(field: string, raw: string): boolean {
+      if (field === 'chemistry') {
+        if (raw !== 'lifepo4' && raw !== 'lead' && raw !== 'nmc') return false;
+        state.chemistry = raw;
+        state.dod = CHEMISTRY_MAP[raw].dod;
+        const dodInput = $<HTMLInputElement>('[data-sys="dod"]');
+        if (dodInput) dodInput.value = String(Math.round(state.dod * 100));
+        return true;
+      }
+      const v = Number(raw);
+      if (!Number.isFinite(v)) return false;
+      switch (field) {
+        case 'capacity':
+          state.capacity = clampNum(v, 0, 30000, state.capacity);
+          return true;
+        case 'dod':
+          state.dod = clampNum(v, 5, 100, 90) / 100;
+          return true;
+        case 'tempFactor':
+          state.tempFactor = clampNum(v, 30, 100, 100) / 100;
+          return true;
+        case 'etaInv':
+          state.etaInv = clampNum(v, 50, 98, 88) / 100;
+          return true;
+        case 'etaSys':
+          state.etaSys = clampNum(v, 30, 95, 72) / 100;
+          return true;
+        case 'psh':
+          state.psh = clampNum(v, 1, 8, 4);
+          return true;
+        case 'days':
+          state.days = Math.round(clampNum(v, 1, 14, 1));
+          return true;
+        case 'targetHours':
+          state.targetHours = clampNum(v, 0, 24, 8);
+          return true;
+        case 'inverterWatts':
+          state.inverterWatts = clampNum(v, 100, 15000, 2000);
+          return true;
+        case 'chargeLimitW':
+          state.chargeLimitW = clampNum(v, 0, 15000, 0);
+          return true;
+        default:
+          return false;
+      }
+    }
+
+    root.addEventListener('input', (ev) => {
+      const el = ev.target as HTMLElement;
+      if (el instanceof HTMLInputElement && el.dataset.addSearch !== undefined) {
+        el.removeAttribute('aria-invalid');
+        return;
+      }
+      if (el instanceof HTMLInputElement && el.dataset.dev) {
+        const field = el.dataset.dev;
+        const row = el.closest('[data-device-row]') as HTMLElement | null;
+        const idx = Number(row?.dataset.index);
+        if (!Number.isFinite(idx)) return;
+        if (field === 'name') {
+          const d = state.devices[idx];
+          if (!d) return;
+          d.name = el.value.slice(0, 40);
+          markDirty();
+          scheduleRender();
+          return;
+        }
+        const raw = el.value.trim();
+        if (raw === '' || raw === '-' || raw === '.' || raw === '-.') return;
+        if (applyDevice(idx, field, raw)) {
+          markDirty();
+          scheduleRender();
+        }
+        return;
+      }
+      if (el instanceof HTMLSelectElement) {
+        if (el.dataset.dev === 'period') {
+          const row = el.closest('[data-device-row]') as HTMLElement | null;
+          const idx = Number(row?.dataset.index);
+          if (Number.isFinite(idx) && applyDevice(idx, 'period', el.value)) {
+            markDirty();
+            render();
+          }
+          return;
+        }
+        const sys = el.dataset.sys;
+        if (sys && applySystem(sys, el.value)) {
+          markDirty();
+          render();
+        }
+        return;
+      }
+      if (el instanceof HTMLInputElement && el.dataset.sys) {
+        const raw = el.value.trim();
+        if (raw === '' || raw === '-' || raw === '.' || raw === '-.') return;
+        if (applySystem(el.dataset.sys, raw)) {
+          markDirty();
+          scheduleRender();
+        }
+      }
+    });
+
+    root.addEventListener('change', (ev) => {
+      const el = ev.target;
+      if (!(el instanceof HTMLInputElement)) return;
+      if (el.dataset.addSearch !== undefined) return;
+      if (el.dataset.dev) {
+        const field = el.dataset.dev;
+        if (field === 'name') return;
+        const row = el.closest('[data-device-row]') as HTMLElement | null;
+        const idx = Number(row?.dataset.index);
+        const d = state.devices[idx];
+        if (!d) return;
+        const raw = el.value.trim();
+        if (raw === '' || !Number.isFinite(Number(raw))) {
+          el.value = String(deviceValue(d, field));
+          return;
+        }
+        applyDevice(idx, field, raw);
+        el.value = String(deviceValue(d, field));
+        markDirty();
+        render();
+        return;
+      }
+      if (el.dataset.sys) {
+        const raw = el.value.trim();
+        if (raw === '' || !Number.isFinite(Number(raw))) {
+          syncSystemInputs();
+          return;
+        }
+        applySystem(el.dataset.sys, raw);
+        syncSystemInputs();
+        markDirty();
+        render();
+      }
+    });
+
+    root.addEventListener('click', (ev) => {
+      const barHit = (ev.target as HTMLElement).closest<HTMLElement>('[data-resultbar]');
+      if (barHit && !(ev.target as HTMLElement).closest('[data-mode-btn]')) {
+        const details = $<HTMLDetailsElement>('[data-details]');
+        if ((ev.target as HTMLElement).closest('.resultbar__go') && details) {
+          details.open = true;
+          details.scrollIntoView({ block: 'start', behavior: scrollBehavior() });
+        } else {
+          $('[data-results]')?.scrollIntoView({ block: 'start', behavior: scrollBehavior() });
+        }
+        return;
+      }
+
+      const share = (ev.target as HTMLElement).closest<HTMLElement>('.bar[data-share-name]');
+      if (share?.dataset.shareName) {
+        highlightDevice(share.dataset.shareName);
+        return;
+      }
+
+      const el = (ev.target as HTMLElement).closest<HTMLElement>('button');
+      if (!el) return;
+
+      if (el.dataset.numStep) {
+        const input = el.closest('.num')?.querySelector<HTMLInputElement>('input');
+        if (input) {
+          if (input.value.trim() === '') {
+            input.value = input.min || '0';
+          } else if (Number(el.dataset.numStep) > 0) {
+            input.stepUp();
+          } else {
+            input.stepDown();
+          }
+          input.dispatchEvent(new Event('input', { bubbles: true }));
+          input.dispatchEvent(new Event('change', { bubbles: true }));
+        }
+        return;
+      }
+
+      if (el.dataset.chipField !== undefined) {
+        const field = el.dataset.chipField;
+        const value = el.dataset.chipValue;
+        if (field && value !== undefined && applySystem(field, value)) {
+          syncSystemInputs();
+          markDirty();
+          render();
+        }
+        return;
+      }
+
+      if (el.dataset.ladderField !== undefined) {
+        const field = el.dataset.ladderField;
+        const value = el.dataset.ladderValue;
+        if (field && value !== undefined && applySystem(field, value)) {
+          syncSystemInputs();
+          markDirty();
+          render();
+        }
+        return;
+      }
+
+      if (el.dataset.quickAdd) {
+        addAppliance(el.dataset.quickAdd);
+        return;
+      }
+
+      if (el.dataset.help) {
+        ev.preventDefault();
+        toggleHelp(el);
+        return;
+      }
+
+      if (el.hasAttribute('data-add-search-btn')) {
+        commitSearch();
+        return;
+      }
+
+      if (el.dataset.modeBtn) {
+        const m = el.dataset.modeBtn;
+        if (m === 'runtime' || m === 'capacity' || m === 'solar') {
+          state.mode = m;
+          markDirty();
+          render();
+        }
+        return;
+      }
+
+      if (el.dataset.preset) {
+        const p = boot.presets.find((x) => x.id === el.dataset.preset);
+        if (p) applyPreset(p);
+        return;
+      }
+
+      if (el.hasAttribute('data-add-custom')) {
+        addCustom();
+        return;
+      }
+
+      if (el.hasAttribute('data-remove')) {
+        const row = el.closest('[data-device-row]') as HTMLElement | null;
+        const idx = Number(row?.dataset.index);
+        if (Number.isFinite(idx)) removeDevice(idx);
+        return;
+      }
+
+      if (el.hasAttribute('data-clear')) {
+        clearDevices();
+        return;
+      }
+
+      if (el.hasAttribute('data-toggle-adv')) {
+        const row = el.closest('[data-device-row]') as HTMLElement | null;
+        if (!row) return;
+        const open = row.classList.toggle('is-open');
+        el.setAttribute('aria-expanded', String(open));
+        el.textContent = open ? S.devices.less : S.devices.more;
+        return;
+      }
+
+      const act = el.dataset.act;
+      if (act === 'copy-link') void copyText(shareUrl(), el);
+      else if (act === 'copy-text') void copyText(summaryText(last, state, S, shareUrl()), el);
+      else if (act === 'png') exportPng();
+      else if (act === 'reset') resetAll();
+    });
+
+    root.addEventListener('keydown', (ev) => {
+      const el = ev.target;
+      if (el instanceof HTMLInputElement && el.dataset.addSearch !== undefined && ev.key === 'Enter') {
+        ev.preventDefault();
+        commitSearch();
+      }
+    });
+
+    document.addEventListener('keydown', (ev) => {
+      const t = ev.target as HTMLElement;
+      const typing = t instanceof HTMLInputElement || t instanceof HTMLTextAreaElement || t instanceof HTMLSelectElement;
+      if (ev.key === '/' && !typing) {
+        ev.preventDefault();
+        $<HTMLInputElement>('[data-add-search]')?.focus();
+      } else if (ev.key === 'Escape') {
+        closeHelp();
+      } else if ((ev.ctrlKey || ev.metaKey) && ev.key.toLowerCase() === 'z' && !typing) {
+        ev.preventDefault();
+        undo();
+      }
+    });
+
+    document.addEventListener('click', (ev) => {
+      if (!helpEl) return;
+      const t = ev.target as Node;
+      if (helpEl.contains(t) || (t instanceof Element && t.closest('[data-help]'))) return;
+      closeHelp();
+    });
+    window.addEventListener('resize', closeHelp);
+
+    window.addEventListener('hashchange', () => {
+      const next = decodeState(location.hash);
+      if (next) {
+        state = { ...next, devices: localize(next.devices) };
+        syncSystemInputs();
+        renderDevices();
+        render();
+      }
+    });
+
+    if (boot.embed) {
+      try {
+        new ResizeObserver(() => postHeight()).observe(document.body);
+      } catch {
+        window.addEventListener('resize', postHeight);
+      }
+      postHeight();
+    }
+
+    const bar = $('[data-resultbar]');
+    const heroHost = $('[data-hero-host]');
+    if (bar && heroHost && 'IntersectionObserver' in window) {
+      try {
+        new IntersectionObserver(
+          (entries) => bar.classList.toggle('is-hidden', Boolean(entries[0]?.isIntersecting)),
+          { threshold: 0.35 },
+        ).observe(heroHost);
+      } catch {
+        /* ignore */
+      }
+    }
+
+    syncSystemInputs();
+    renderDevices();
+    render();
+    updatePresetUI();
+  }
+</script>

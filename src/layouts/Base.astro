@@ -1,0 +1,108 @@
+---
+import '../styles/global.css';
+import { UI, paths } from '../i18n/ui';
+
+interface Props {
+  title: string;
+  description: string;
+  lang?: 'en' | 'zh';
+  noindex?: boolean;
+  bare?: boolean;
+  jsonld?: Array<Record<string, unknown>>;
+}
+
+const { title, description, lang = 'en', noindex = false, bare = false, jsonld = [] } = Astro.props;
+
+const ui = UI[lang];
+const p = paths(lang);
+const SITE = Astro.site ?? new URL('https://powercalc.example.com');
+const pathname = Astro.url.pathname;
+const canonical = new URL(pathname, SITE).href;
+
+const altPath = lang === 'en' ? (pathname === '/' ? '/zh/' : `/zh${pathname}`) : pathname.replace(/^\/zh/, '') || '/';
+const altUrl = new URL(altPath, SITE).href;
+
+const nav = [
+  { href: p.home, label: ui.nav.calc },
+  { href: p.wattage, label: ui.nav.wattage },
+  { href: p.guides, label: ui.nav.guides },
+  { href: p.method, label: ui.nav.method },
+];
+
+const isCurrent = (href: string) =>
+  href === p.home ? pathname === p.home : pathname.startsWith(href);
+
+const ogImage = new URL('/og.png', SITE).href;
+const other = ui.other;
+const langLabel = other.code === 'zh' ? 'zh-CN' : 'en';
+---
+
+<!doctype html>
+<html lang={lang === 'zh' ? 'zh-CN' : 'en'}>
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>{title}</title>
+    <meta name="description" content={description} />
+    <link rel="canonical" href={canonical} />
+    <link rel="alternate" hreflang="en" href={lang === 'en' ? canonical : altUrl} />
+    <link rel="alternate" hreflang="zh-CN" href={lang === 'zh' ? canonical : altUrl} />
+    <link rel="alternate" hreflang="x-default" href={lang === 'en' ? canonical : altUrl} />
+    {noindex && <meta name="robots" content="noindex, follow" />}
+    <meta name="theme-color" content="#0f766e" />
+    <link rel="icon" href="/favicon.svg" type="image/svg+xml" />
+
+    <meta property="og:type" content="website" />
+    <meta property="og:site_name" content={ui.brand} />
+    <meta property="og:title" content={title} />
+    <meta property="og:description" content={description} />
+    <meta property="og:url" content={canonical} />
+    <meta property="og:image" content={ogImage} />
+    <meta property="og:locale" content={lang === 'zh' ? 'zh_CN' : 'en_US'} />
+    <meta name="twitter:card" content="summary_large_image" />
+    <meta name="twitter:title" content={title} />
+    <meta name="twitter:description" content={description} />
+    <meta name="twitter:image" content={ogImage} />
+
+    {jsonld.map((obj) => (
+      <script type="application/ld+json" set:html={JSON.stringify(obj)} />
+    ))}
+  </head>
+  <body>
+    <a class="sr-only" href="#main">{ui.skip}</a>
+    {!bare && (
+      <header class="site-header">
+        <div class="wrap site-header__in">
+          <a class="brand" href={p.home}>Power<span>Calc</span></a>
+          <nav class="nav" aria-label="Main">
+            {nav.map((item) => (
+              <a href={item.href} aria-current={isCurrent(item.href) ? 'page' : undefined}>
+                {item.label}
+              </a>
+            ))}
+          </nav>
+          <div class="lang">
+            <a href={altPath} hreflang={langLabel}>{other.label}</a>
+          </div>
+        </div>
+      </header>
+    )}
+
+    <main id="main" class:list={[{ 'wrap': !bare }]}>
+      <slot />
+    </main>
+
+    {!bare && (
+      <footer class="site-footer">
+        <div class="wrap site-footer__in">
+          <span>© {new Date().getFullYear()} {ui.brand}. {ui.footer.note}</span>
+          <nav aria-label="Footer">
+            <a href={p.guides}>{ui.footer.guides}</a>
+            <a href={p.method}>{ui.footer.method}</a>
+            <a href={p.privacy}>{ui.footer.privacy}</a>
+          </nav>
+        </div>
+      </footer>
+    )}
+  </body>
+</html>

@@ -1,0 +1,30 @@
+---
+import Base from '../../layouts/Base.astro';
+import { GUIDES_EN } from '../../data/guides';
+import { paths } from '../../i18n/ui';
+
+const p = paths('en');
+---
+
+<Base
+  title="Guides — Battery, Fridge and Solar Math"
+  description="Short, arithmetic-first guides: how long a battery runs a fridge, what size battery a CPAP needs, and how to size solar panels for off-grid use."
+  lang="en"
+>
+  <section class="page-head">
+    <h1>Guides</h1>
+    <p class="lede">
+      Three questions that come up in every backup-power thread, answered with numbers instead of opinions.
+    </p>
+  </section>
+
+  <div class="guide-grid">
+    {GUIDES_EN.map((g) => (
+      <article class="card guide-card">
+        <h3><a href={`${p.guides}${g.slug}/`}>{g.title}</a></h3>
+        <p>{g.description}</p>
+        <a href={`${p.guides}${g.slug}/`} aria-label={`Read: ${g.title}`}>Read →</a>
+      </article>
+    ))}
+  </div>
+</Base>

@@ -1,0 +1,153 @@
+---
+import Base from '../layouts/Base.astro';
+import { APPLIANCES, CATEGORY_LABEL, type Category } from '../data/appliances';
+import { encodeState } from '../lib/state';
+import { SYSTEM_DEFAULTS } from '../data/presets';
+import { toDevice } from '../data/presets';
+import { fmtW } from '../lib/format';
+import { paths } from '../i18n/ui';
+
+const p = paths('en');
+const SITE = Astro.site ?? new URL('https://powercalc.example.com');
+const url = new URL('/appliance-wattage/', SITE).href;
+
+const categories = Object.keys(CATEGORY_LABEL) as Category[];
+const groups = categories
+  .map((c) => ({ cat: c, items: APPLIANCES.filter((a) => a.category === c) }))
+  .filter((g) => g.items.length > 0);
+
+const calcHref = (id: string) =>
+  `${p.home}#${'s='}${encodeState({ ...SYSTEM_DEFAULTS, devices: [toDevice({ appliance: id })] })}`;
+
+const jsonld = [
+  {
+    '@context': 'https://schema.org',
+    '@type': 'BreadcrumbList',
+    itemListElement: [
+      { '@type': 'ListItem', position: 1, name: 'Calculator', item: new URL('/', SITE).href },
+      { '@type': 'ListItem', position: 2, name: 'Appliance wattage chart', item: url },
+    ],
+  },
+  {
+    '@context': 'https://schema.org',
+    '@type': 'FAQPage',
+    mainEntity: [
+      {
+        '@type': 'Question',
+        name: 'How many watts does a refrigerator use?',
+        acceptedAnswer: {
+          '@type': 'Answer',
+          text: 'A typical home refrigerator draws about 150 W while the compressor runs, with a startup surge near 800 W. Because the compressor cycles, average draw is closer to 45 W.',
+        },
+      },
+      {
+        '@type': 'Question',
+        name: 'Why is startup surge higher than running watts?',
+        acceptedAnswer: {
+          '@type': 'Answer',
+          text: 'Motors and compressors draw a brief inrush current when they start — typically 3 to 5 times running watts. This decides whether an inverter can start the appliance, not how much energy it uses.',
+        },
+      },
+      {
+        '@type': 'Question',
+        name: 'How many watts does a CPAP machine use?',
+        acceptedAnswer: {
+          '@type': 'Answer',
+          text: 'Roughly 30–50 W without a heated humidifier. With humidification it can exceed 100 W, so check the power supply label.',
+        },
+      },
+    ],
+  },
+];
+---
+
+<Base
+  title="Appliance Wattage Chart (Running & Surge Watts)"
+  description="Typical running watts, startup surge and daily hours for 50+ loads across home outages, camping and RV use: routers, fridges, CPAP machines, microwaves, kettles, AC units, pumps and more. Each row loads straight into the calculator."
+  lang="en"
+  jsonld={jsonld}
+>
+  <section class="page-head">
+    <h1>Appliance wattage chart</h1>
+    <p class="lede">
+      Running watts, startup surge and typical daily hours for the loads people actually back up — home
+      outages, camping and RV trips alike. Click any row to load it into the calculator. All figures are
+      typical values — check your own nameplate.
+    </p>
+  </section>
+
+  <div class="card">
+    <label class="fld" style="max-width:22rem">
+      <span class="fld__l">Filter appliances</span>
+      <input type="search" data-filter placeholder="fridge, cpap, 1500…" aria-label="Filter appliances">
+    </label>
+  </div>
+
+  <div class="table-scroll card">
+    <table class="tbl" data-wattage-table>
+      <caption>
+        Values are typical, not guaranteed — reviewed 2026-12. Surge is the brief inrush at startup; it
+        decides the inverter rating, not the energy use.
+      </caption>
+      <thead>
+        <tr>
+          <th scope="col">Appliance</th>
+          <th scope="col" class="num">Running W</th>
+          <th scope="col" class="num">Surge W</th>
+          <th scope="col" class="num">Duty</th>
+          <th scope="col" class="num">Hours/day</th>
+          <th scope="col">Source</th>
+        </tr>
+      </thead>
+      {groups.map((g) => (
+        <tbody data-group={g.cat}>
+          <tr>
+            <th scope="rowgroup" colspan="6" style="padding-top:1rem;color:var(--accent)">
+              {CATEGORY_LABEL[g.cat].en}
+            </th>
+          </tr>
+          {g.items.map((a) => (
+            <tr data-item={a.id} data-search={`${a.name.en.toLowerCase()} ${a.watts} ${CATEGORY_LABEL[g.cat].en.toLowerCase()}`}>
+              <td><a href={calcHref(a.id)}>{a.name.en}</a></td>
+              <td class="num">{fmtW(a.watts)}</td>
+              <td class="num">{a.surge ? fmtW(a.surge) : '—'}</td>
+              <td class="num">{Math.round(a.dutyHint * 100)}%</td>
+              <td class="num">{a.hoursHint}</td>
+              <td><span class="tag">{a.source}</span></td>
+            </tr>
+          ))}
+        </tbody>
+      ))}
+    </table>
+  </div>
+
+  <section class="prose" style="margin-top:1.5rem">
+    <h2>How to read this table</h2>
+    <p>
+      <strong>Running W</strong> is what the appliance draws while operating. <strong>Surge W</strong> is the
+      brief inrush when a motor or compressor starts — it only matters for inverter sizing.
+      <strong>Duty</strong> is the share of online time the appliance is actually drawing full power, which is
+      why a 150 W fridge shows up as roughly 45 W average.
+    </p>
+    <p>
+      <strong>Hours/day</strong> is the time the appliance is plugged in and available, not the time it runs at
+      full power. Multiplying hours by duty is what produces the energy figure — the two are deliberately
+      separate so nothing gets double-discounted.
+    </p>
+    <p>
+      If your nameplate disagrees with this table, trust the nameplate. Every row loads into the calculator
+      with the value already filled in, and you can overwrite it.
+    </p>
+  </section>
+
+  <script>
+    const input = document.querySelector<HTMLInputElement>('[data-filter]');
+    const rows = Array.from(document.querySelectorAll<HTMLTableRowElement>('[data-item]'));
+    input?.addEventListener('input', () => {
+      const q = input.value.trim().toLowerCase();
+      for (const row of rows) {
+        row.hidden = q.length > 0 && !(row.dataset.search ?? '').includes(q);
+      }
+    });
+  </script>
+</Base>

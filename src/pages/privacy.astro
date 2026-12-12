@@ -1,0 +1,60 @@
+---
+import Base from '../layouts/Base.astro';
+
+const SITE = Astro.site ?? new URL('https://powercalc.example.com');
+---
+
+<Base
+  title="Privacy — PowerCalc"
+  description="What this calculator stores, what it does not, and how share links work."
+  lang="en"
+>
+  <article class="prose">
+    <h1>Privacy</h1>
+    <p class="lede">Short version: the calculator runs in your browser, your inputs never leave it, and there are no ads.</p>
+
+    <h2>What stays on your device</h2>
+    <p>
+      Your last inputs are stored in <code>localStorage</code> so a refresh does not lose your work. That data
+      lives only in your browser and can be cleared at any time from your browser settings.
+    </p>
+
+    <h2>Share links</h2>
+    <p>
+      A share link encodes your inputs in the URL fragment — the part after <code>#</code>. Browsers do not
+      send the fragment to the server, so a shared scenario is not visible to us or to anyone who does not
+      have the link.
+    </p>
+
+    <h2>Analytics</h2>
+    <p>
+      The site uses aggregate, privacy-friendly analytics to count page views and whether the calculator is
+      actually being used. No names, emails or IP-level records are stored. If an analytics tool that sets a
+      first-party cookie is enabled (for example Google Analytics 4 with advertising features disabled), it is
+      used only for aggregate visit and return-visit counts, and this page will be updated before it is
+      switched on.
+    </p>
+
+    <h2>What we do not do</h2>
+    <ul>
+      <li>No account, signup or email capture.</li>
+      <li>No advertising, retargeting pixels or affiliate tracking.</li>
+      <li>No sale or sharing of data with third parties.</li>
+      <li>No server-side storage of your load list.</li>
+    </ul>
+
+    <h2>Embedding</h2>
+    <p>
+      When the calculator is embedded on another site, the host page may have its own privacy practices. The
+      calculator itself behaves the same way inside an iframe: inputs stay in the visitor's browser.
+    </p>
+
+    <h2>Contact</h2>
+    <p>
+      Questions or a data request: open an issue on the project repository or use the contact link on the
+      about page once it ships.
+    </p>
+
+    <p class="fine">Last updated: 2026-12.</p>
+  </article>
+</Base>
