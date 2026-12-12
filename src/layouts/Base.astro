@@ -15,7 +15,7 @@ const { title, description, lang = 'en', noindex = false, bare = false, jsonld =
 
 const ui = UI[lang];
 const p = paths(lang);
-const SITE = Astro.site ?? new URL('https://powercalc.example.com');
+const SITE = Astro.site ?? new URL('https://powercalc.youranyese.workers.dev');
 const pathname = Astro.url.pathname;
 const canonical = new URL(pathname, SITE).href;
 

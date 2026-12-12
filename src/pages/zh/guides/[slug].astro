@@ -11,7 +11,7 @@ export function getStaticPaths() {
 
 const { guide } = Astro.props;
 const p = paths('zh');
-const SITE = Astro.site ?? new URL('https://powercalc.example.com');
+const SITE = Astro.site ?? new URL('https://powercalc.youranyese.workers.dev');
 const url = new URL(`/zh/guides/${guide.slug}/`, SITE).href;
 
 const presetBySlug: Record<string, string> = {

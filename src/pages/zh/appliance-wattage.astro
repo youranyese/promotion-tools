@@ -7,7 +7,7 @@ import { fmtW } from '../../lib/format';
 import { paths } from '../../i18n/ui';
 
 const p = paths('zh');
-const SITE = Astro.site ?? new URL('https://powercalc.example.com');
+const SITE = Astro.site ?? new URL('https://powercalc.youranyese.workers.dev');
 const url = new URL('/zh/appliance-wattage/', SITE).href;
 
 const categories = Object.keys(CATEGORY_LABEL) as Category[];

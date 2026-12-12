@@ -4,10 +4,10 @@ import Calculator from '../components/Calculator.astro';
 import { UI, paths } from '../i18n/ui';
 
 const p = paths('en');
-const SITE = Astro.site ?? new URL('https://powercalc.example.com');
+const SITE = Astro.site ?? new URL('https://powercalc.youranyese.workers.dev');
 const url = new URL('/', SITE).href;
 
-const embedCode = `<iframe src="https://powercalc.example.com/embed/" style="width:100%;border:0;min-height:900px" title="Power &amp; battery calculator"></iframe>
+const embedCode = `<iframe src="https://powercalc.youranyese.workers.dev/embed/" style="width:100%;border:0;min-height:900px" title="Power &amp; battery calculator"></iframe>
 <script>addEventListener('message',function(e){if(e.data&&e.data.type==='pc-height'){document.querySelectorAll('iframe[src*="/embed/"]').forEach(function(f){f.style.height=e.data.height+'px'})}})</script>`;
 
 const jsonld = [

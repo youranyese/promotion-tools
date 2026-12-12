@@ -36,7 +36,7 @@ const svg = `<svg xmlns="http://www.w3.org/2000/svg" width="1200" height="630" v
     <text x="782" y="504" font-size="40" font-weight="bold" fill="#fca5a5">2,315 W</text>
   </g>
 
-  <text x="72" y="584" font-family="Arial, Helvetica, sans-serif" font-size="24" fill="#2dd4bf">powercalc.example.com · free · no signup</text>
+  <text x="72" y="584" font-family="Arial, Helvetica, sans-serif" font-size="24" fill="#2dd4bf">powercalc.youranyese.workers.dev · free · no signup</text>
 </svg>`;
 
 await mkdir('public', { recursive: true });
