@@ -88,6 +88,19 @@ npm run og        # scripts/og.mjs + sharp 重新生成 public/og.png
 - 修复：`rm -rf dist && npm run build` 完整重建，必要时重启 `npm run preview`。不要手改 `dist/` 下的文件，也不要绕过构建去补 `<link>`。
 - 构建后验收：页面有样式、控制台无 `/_astro/*.css` 404，再截图确认布局；`dist/` 与 `.astro/` 始终视为生成物。
 
+## 依赖安装与 CI 的 npm 版本（易踩坑）
+
+- 症状：Cloudflare 构建在 `Installing project dependencies: npm clean-install` 阶段失败，报 `npm ci can only install packages when your package.json and package-lock.json are in sync` 并列出 `Missing: vitest@5.x`、`@vitest/mocker@5.x`、`chai@6.x`、`tinybench@6.x` 等；而**本地 `npm ci` 完全正常**。不要再去"钉死版本号 / 重写锁文件"，那不是根因。
+- 根因：构建镜像用 **npm 10.9.2**，本地常用 **npm 11**，两者对**可选 peer** 的处理不同。`wrangler` 内嵌的 `@cloudflare/workers-utils` 声明了可选 peer `vitest: ^4.1.0 || ^5.0.0`，项目只有 vitest 3；npm 11 跳过它，npm 10 会尝试在 `node_modules/wrangler` 下再装一份 `vitest@5`，锁文件里没有这些条目，于是 `npm ci` 判定"不同步"。
+- 已采用的修复：`package.json` 的 `overrides` 写了 `"vitest": "$vitest"`，把所有 vitest 解析（含该可选 peer）钉回项目自身版本。**不要删除这条 override**；锁文件因此与 npm 11/10 都兼容，无需为它改动 `package-lock.json`。
+- `"$vitest"` 引用 `devDependencies` 里的版本，升级 vitest 时自动跟随，不用改两处；若升级后报 `EOVERRIDE`，说明 override 与直接依赖冲突，改回同步值即可。
+- 改依赖或锁文件后这样自检（两条都必须无 `Missing`）：
+  ```bash
+  npx npm@10.9.2 ci --dry-run   # 模拟 Cloudflare 构建镜像
+  npm ci --dry-run              # 本地 npm 11
+  ```
+- 备选方案 `.npmrc` 写 `legacy-peer-deps=true` 也能绕过，但它会全局关闭 peer 自动安装，影响面更大，**未采用**；不要为了省事替换掉 `overrides`。
+
 ## 上线前检查
 
 1. `astro.config.mjs` 的 `site` 换成真实域名，并同步 `public/robots.txt` 的 `Sitemap:`。
@@ -105,3 +118,4 @@ npm run og        # scripts/og.mjs + sharp 重新生成 public/og.png
 - [ ] 数字格式化确定性，未使用 `toLocaleString` 或随机/时间
 - [ ] `npm test` 通过；涉及构建时 `npm run build` 通过
 - [ ] 改样式/页面后已重新构建，且 `dist/_astro` 含 CSS、预览无 404
+- [ ] 改过依赖：`npx npm@10.9.2 ci --dry-run` 与 `npm ci --dry-run` 均无 `Missing`，`overrides` 未被删除
