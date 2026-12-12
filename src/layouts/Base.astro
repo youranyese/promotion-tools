@@ -35,6 +35,9 @@ const isCurrent = (href: string) =>
 const ogImage = new URL('/og.png', SITE).href;
 const other = ui.other;
 const langLabel = other.code === 'zh' ? 'zh-CN' : 'en';
+
+const gtmId = 'GTM-TN6QRPV7';
+const enableAnalytics = import.meta.env.PROD && !bare;
 ---
 
 <!doctype html>
@@ -67,6 +70,17 @@ const langLabel = other.code === 'zh' ? 'zh-CN' : 'en';
     {jsonld.map((obj) => (
       <script type="application/ld+json" set:html={JSON.stringify(obj)} />
     ))}
+
+    {enableAnalytics && (
+      <>
+        <script is:inline src={`https://www.googletagmanager.com/gtm.js?id=${gtmId}`} async></script>
+        <script is:inline>
+          window.dataLayer = window.dataLayer || [];
+          function gtag(){window.dataLayer.push(arguments);}
+          gtag('js', new Date());
+        </script>
+      </>
+    )}
   </head>
   <body>
     <a class="sr-only" href="#main">{ui.skip}</a>

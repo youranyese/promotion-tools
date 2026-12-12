@@ -2,6 +2,7 @@
 import Base from '../layouts/Base.astro';
 
 const SITE = Astro.site ?? new URL('https://powercalc.example.com');
+const analyticsEnabled = import.meta.env.PROD;
 ---
 
 <Base
@@ -27,13 +28,20 @@ const SITE = Astro.site ?? new URL('https://powercalc.example.com');
     </p>
 
     <h2>Analytics</h2>
-    <p>
-      The site uses aggregate, privacy-friendly analytics to count page views and whether the calculator is
-      actually being used. No names, emails or IP-level records are stored. If an analytics tool that sets a
-      first-party cookie is enabled (for example Google Analytics 4 with advertising features disabled), it is
-      used only for aggregate visit and return-visit counts, and this page will be updated before it is
-      switched on.
-    </p>
+    {analyticsEnabled ? (
+      <p>
+        Normal pages load a Google Tag Manager container for aggregate visit measurement, which may include
+        Google Analytics 4. No names or emails are sent by us. Calculator inputs stay in your browser, and
+        share-link inputs remain in the URL fragment, so they are not sent to our server or to analytics.
+        Embedded pages are not tracked.
+      </p>
+    ) : (
+      <p>
+        The site uses aggregate, privacy-friendly analytics to count page views and whether the calculator is
+        actually being used. No names, emails or IP-level records are stored. If an analytics tool that sets a
+        first-party cookie is enabled, this page will be updated before it is switched on.
+      </p>
+    )}
 
     <h2>What we do not do</h2>
     <ul>

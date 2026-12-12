@@ -1,5 +1,7 @@
 ---
 import Base from '../../layouts/Base.astro';
+
+const analyticsEnabled = import.meta.env.PROD;
 ---
 
 <Base title="隐私 — PowerCalc" description="这个计算器保存什么、不保存什么，以及分享链接如何工作。" lang="zh">
@@ -18,9 +20,15 @@ import Base from '../../layouts/Base.astro';
     </p>
 
     <h2>统计</h2>
-    <p>
-      站点使用聚合、隐私友好的统计来了解访问量与工具是否被真正使用，不记录姓名、邮箱或 IP 明细。若启用会写入第一方 cookie 的统计工具（例如关闭广告功能的 Google Analytics 4），仅用于聚合的访问与回访计数，并会在启用前更新本页。
-    </p>
+    {analyticsEnabled ? (
+      <p>
+        普通页面通过 Google Tag Manager 加载聚合访问统计（可能包含 Google Analytics 4），不会由我们发送姓名或邮箱。计算器输入只留在你的浏览器里，分享链接中的输入仍位于 URL fragment，不会发送给我们的服务器或统计工具。嵌入页面不纳入统计。
+      </p>
+    ) : (
+      <p>
+        站点使用聚合、隐私友好的统计来了解访问量与工具是否被真正使用，不记录姓名、邮箱或 IP 明细。若启用会写入第一方 cookie 的统计工具，会在启用前更新本页。
+      </p>
+    )}
 
     <h2>我们不做的事</h2>
     <ul>
